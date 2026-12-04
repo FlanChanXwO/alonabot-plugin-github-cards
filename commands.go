@@ -16,6 +16,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
 	"github.com/google/go-github/v93/github"
 )
 
@@ -31,7 +32,7 @@ func cardImage(ref string) message.Segment {
 	return message.ImageURL("https://opengraph.githubassets.com/" + hex.EncodeToString(nonce[:]) + "/" + strings.ReplaceAll(url.PathEscape(ref), "%2F", "/"))
 }
 
-func (s *cards) card(c *sdk.Context, e *message.CreatedPayload) error {
+func (s *cards) card(c *sdk.EventContext, e *message.CreatedPayload) error {
 	ref := githubLink.FindStringSubmatch(e.Chain.Text())
 	if ref == nil {
 		return nil
@@ -45,7 +46,7 @@ func (s *cards) card(c *sdk.Context, e *message.CreatedPayload) error {
 		return nil
 	}
 	// 自动卡片是独立消息，避免附加平台的回复提醒、引用和前缀。
-	_, err = sdk.Send(c, c.Session(), cardImage(strings.TrimRight(ref[1], ".")), sdk.Via(c.Instance()))
+	_, err = sendapi.Send(c, c.Session(), cardImage(strings.TrimRight(ref[1], ".")), sendapi.Via(c.Instance()))
 	return err
 }
 
@@ -60,7 +61,7 @@ func (a rawArgs) text() string {
 	return strings.TrimSpace(*a.Value)
 }
 
-func (s *cards) link(c *sdk.Context, args rawArgs) error {
+func (s *cards) link(c *sdk.CommandContext, args rawArgs) error {
 	v := strings.ToLower(args.text())
 	if v != "on" && v != "off" {
 		return c.Reply("用法：/ghlink on/off")
@@ -88,7 +89,7 @@ func publicRepo(ctx context.Context, api *github.Client, name string) (string, e
 	return strings.ToLower(data.GetFullName()), nil
 }
 
-func (s *cards) defaultRepo(c *sdk.Context, args rawArgs) error {
+func (s *cards) defaultRepo(c *sdk.CommandContext, args rawArgs) error {
 	name := args.text()
 	if name == "" {
 		var repo sql.NullString
@@ -121,7 +122,7 @@ func setDefault(ctx context.Context, db execDB, instance, session, repo string) 
 	return err
 }
 
-func (s *cards) reference(c *sdk.Context, ref string) (owner, repo string, n int, err error) {
+func (s *cards) reference(c *sdk.CommandContext, ref string) (owner, repo string, n int, err error) {
 	var name string
 	if m := itemRef.FindStringSubmatch(ref); m != nil {
 		name, ref = m[1], m[2]
@@ -142,12 +143,12 @@ func (s *cards) reference(c *sdk.Context, ref string) (owner, repo string, n int
 	return owner, repo, n, err
 }
 
-func githubFailure(c *sdk.Context, err error) error {
+func githubFailure(c *sdk.CommandContext, err error) error {
 	c.Logger().Warn("GitHub request failed", "error", err)
 	return c.Reply("GitHub 请求失败：" + err.Error())
 }
 
-func (s *cards) issue(c *sdk.Context, args rawArgs) error {
+func (s *cards) issue(c *sdk.CommandContext, args rawArgs) error {
 	o, r, n, err := s.reference(c, args.text())
 	if err != nil {
 		return githubFailure(c, err)
@@ -160,7 +161,7 @@ func (s *cards) issue(c *sdk.Context, args rawArgs) error {
 	return c.Reply(text, cardImage(fmt.Sprintf("%s/%s/issues/%d", o, r, n)))
 }
 
-func (s *cards) pr(c *sdk.Context, args rawArgs) error {
+func (s *cards) pr(c *sdk.CommandContext, args rawArgs) error {
 	o, r, n, err := s.reference(c, args.text())
 	if err != nil {
 		return githubFailure(c, err)
@@ -177,7 +178,7 @@ func (s *cards) pr(c *sdk.Context, args rawArgs) error {
 	return c.Reply(text, cardImage(fmt.Sprintf("%s/%s/pull/%d", o, r, n)))
 }
 
-func (s *cards) readme(c *sdk.Context, args rawArgs) error {
+func (s *cards) readme(c *sdk.CommandContext, args rawArgs) error {
 	name := strings.FieldsFunc(args.text(), func(r rune) bool { return r == '#' || r == ' ' || r == '\t' })
 	if len(name) == 0 {
 		return c.Reply("用法：/ghreadme owner/repo")
@@ -216,7 +217,7 @@ func (s *cards) readme(c *sdk.Context, args rawArgs) error {
 	return err
 }
 
-func (s *cards) limit(c *sdk.Context) error {
+func (s *cards) limit(c *sdk.CommandContext) error {
 	limits, _, err := s.api.RateLimit.Get(c)
 	if err != nil {
 		return githubFailure(c, err)

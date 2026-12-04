@@ -1,5 +1,7 @@
 github.com/AlonaBot/AlonaBot v0.3.3 h1:eVS9XZMs8+YU8gt+DMkNn6xQI0mIT4PKujllvF4ohTg=
 github.com/AlonaBot/AlonaBot v0.3.3/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
+github.com/AlonaBot/AlonaBot v0.5.1-0.20261204175643-eb43c618edc2 h1:+W23ehhTCmFbqPhGQ9Xdpm+WfRV/H9F1EmMqdjCpKfE=
+github.com/AlonaBot/AlonaBot v0.5.1-0.20261204175643-eb43c618edc2/go.mod h1:tCzyYoM/myXWV+X+DBWfIv2JCho1mNcjcI1F+j+rxEY=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/google/go-cmp v0.6.0/go.mod h1:17dUlkBOakJ0+DkrSSNjCkIjxS6bF9zb3elmeNGIjoY=

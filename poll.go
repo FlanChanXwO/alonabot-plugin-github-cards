@@ -21,7 +21,7 @@ type window struct {
 	needed map[string]bool
 }
 
-func (s *cards) poll(c *sdk.Context) error {
+func (s *cards) poll(c *sdk.TaskContext) error {
 	if !s.polls.TryLock() {
 		return nil
 	}
