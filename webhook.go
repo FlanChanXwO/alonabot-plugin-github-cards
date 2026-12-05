@@ -237,7 +237,7 @@ func (s *cards) pendingWebhook(ctx context.Context) ([]queuedWebhook, error) {
 	return items, rows.Err()
 }
 
-func (s *cards) deliverWebhook(c *sdk.Context) error {
+func (s *cards) deliverWebhook(c *sdk.TaskContext) error {
 	if !s.webhook {
 		return nil
 	}

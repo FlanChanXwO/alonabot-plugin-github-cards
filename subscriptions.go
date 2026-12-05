@@ -9,6 +9,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	sendapi "github.com/AlonaBot/AlonaBot/sdk/send"
 )
 
 type filter struct{ repo, branch, events string }
@@ -102,7 +103,7 @@ func (f filter) label() string {
 	return text
 }
 
-func (s *cards) subscribe(c *sdk.Context, args rawArgs) error {
+func (s *cards) subscribe(c *sdk.CommandContext, args rawArgs) error {
 	f, err := parseFilter(args.text())
 	if err != nil {
 		return c.Reply(err.Error())
@@ -137,7 +138,7 @@ func (s *cards) subscribe(c *sdk.Context, args rawArgs) error {
 	return c.Reply("订阅成功：" + s.subscriptionLabel(f))
 }
 
-func (s *cards) unsubscribe(c *sdk.Context, args rawArgs) error {
+func (s *cards) unsubscribe(c *sdk.CommandContext, args rawArgs) error {
 	conditions := "instance=? AND session=?"
 	values := []any{c.Instance(), c.Session()}
 	if input := args.text(); input != "" {
@@ -187,7 +188,7 @@ func (s *cards) subscribers(ctx context.Context, instance, session, repo string)
 	return out, rows.Err()
 }
 
-func (s *cards) list(c *sdk.Context) error {
+func (s *cards) list(c *sdk.CommandContext) error {
 	subs, err := s.subscribers(c, c.Instance(), c.Session(), "")
 	if err != nil {
 		return err
@@ -212,7 +213,7 @@ func (s *cards) notify(ctx context.Context, sub subscriber, id, text string) err
 	if sent {
 		return nil
 	}
-	res, err := sdk.Send(ctx, sub.session, message.Text(text), sdk.Via(sub.instance))
+	res, err := sendapi.Send(ctx, sub.session, message.Text(text), sendapi.Via(sub.instance))
 	if err != nil && (res == nil || res.Ref() == "") {
 		return err
 	}
