@@ -4,8 +4,8 @@
 
 ### Changed / 变更
 
-- 适配专用回调 Context 与 SDK 分类包，源码依赖固定到 Core 提交 `eb43c618edc2`。
-- Use dedicated callback Context types and SDK category packages, with source builds pinned to Core commit `eb43c618edc2`.
+- 适配专用回调 Context 与 SDK 分类包。
+- Use dedicated callback Context types and SDK category packages.
 
 ## [0.1.2] - 2026-11-26
 
