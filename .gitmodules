@@ -1,0 +1,4 @@
+[submodule ".shared/plugin-template"]
+	path = .shared/plugin-template
+	url = https://github.com/FlanChanXwO/alonabot-plugin-template.git
+	branch = main

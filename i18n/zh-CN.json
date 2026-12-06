@@ -1,8 +1,37 @@
 {
   "messages": {
-    "hello": "你好，{recipient}"
-  },
-  "commands": {
-    "hello": { "description": "发送问候" }
+    "github.link_usage": "用法：/ghlink on/off",
+    "github.link_status": "GitHub 链接卡片：{state}",
+    "github.default_none": "当前会话未设置默认仓库",
+    "github.default_repo": "默认仓库：{repo}",
+    "github.request_failed": "GitHub 请求失败：{error}",
+    "github.issue": "Issue #{number} · {title}\n状态：{state} · @{user} · 评论：{comments}\n{url}\n{body}",
+    "github.pr": "PR #{number} · {title}\n状态：{state} · @{user}\n{head} → {base} · +{additions} −{deletions}\n{url}\n{body}",
+    "github.readme_usage": "用法：/ghreadme owner/repo",
+    "github.rate": "{name}：{remaining}/{limit} · {reset} 重置",
+    "github.filter_usage": "用法：owner/repo [分支] [事件,事件]",
+    "github.already_subscribed": "已订阅：{label}",
+    "github.subscribed": "订阅成功：{label}",
+    "github.unsubscribed": "已取消 {count} 条订阅",
+    "github.no_subscriptions": "当前会话没有 GitHub 订阅",
+    "github.subscriptions": "GitHub 订阅：\n{entries}",
+    "github.webhook_only": "{label}（仅 Webhook 推送：{events}）",
+    "github.new_issue": "GitHub · {repo}\n新 {label} #{number}：{title}\n{url}",
+    "github.new_commit": "GitHub · {repo}\n新提交：{title}\n{url}",
+    "github.new_release": "GitHub · {repo}\n新 Release：{tag} {title}\n{url}",
+    "github.event.issues": "Issue",
+    "github.event.issue_comment": "Issue 评论",
+    "github.event.pull_request": "PR",
+    "github.event.pull_request_review": "PR 审查",
+    "github.event.pull_request_review_comment": "PR 审查评论",
+    "github.event.pull_request_review_thread": "PR 审查讨论",
+    "github.event.commit_comment": "提交评论",
+    "github.event.discussion": "Discussion",
+    "github.event.discussion_comment": "Discussion 评论",
+    "github.event.fork": "Fork",
+    "github.event.star": "Star",
+    "github.event.create": "创建",
+    "github.event.push": "Push",
+    "github.event.release": "Release"
   }
 }

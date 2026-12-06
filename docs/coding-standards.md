@@ -1,8 +1,8 @@
 # AlonaBot coding standards
 
-[简体中文](https://github.com/AlonaBot/AlonaBot/blob/main/docs/coding-standards.zh-CN.md)
+[简体中文](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/standards/README.md)
 
-Coding and test-submission rules for Core, SDK, protocol and example code; PR review checks against this document. See [contributing](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.md) for the workflow and [architecture](https://github.com/AlonaBot/AlonaBot/blob/main/ARCHITECTURE.md) for module boundaries.
+Coding and test-submission rules for Core, SDK, protocol and example code; PR review checks against this document. See [contributing](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.md) for the workflow and [architecture](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/architecture/README.md) for module boundaries.
 
 ## Style baseline
 
@@ -196,7 +196,7 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 - **Integration tests** drive real collaborators through public entry points: actual plugin processes, real Session peers, SQLite/filesystems/OS locks. Repository simulators may replace external platforms (memory Adapter/local Bot API), while repository components remain real.
 - **Protocol-number checks** are limited to contracts/wirespec_test.go, protecting field/enum numbers.
 - **SDK-bound tests stay local**: sdk/ has no committed tests; internal/core/supervisor retains only SDK-independent supervisor_test.go. Add no testdata plugins. Use *_local_test.go and record results in PR.
-- **Count**: default one main-path integration test per PR, covering required behavior/cross-process failures. Explain multiple tests in PR. Use local checks for other cases; record inputs/commands/platform/results per [development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development.md#verify-changes).
+- **Count**: default one main-path integration test per PR, covering required behavior/cross-process failures. Explain multiple tests in PR. Use local checks for other cases; record inputs/commands/platform/results per [development](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/development/verification.md#verify-changes).
 - Unit/boundary/regression/temporary tests use ignored *_local_test.go within packages. One-off scripts outside packages go in tmp/test/.
 - **Frontend**: Core CI does not run frontend tests, so committed frontend tests provide no gate. Pure Schema/patch/API-format checks use ignored .local.test.ts/.local.test.tsx, matched by vitest. npm run test uses vitest run --passWithNoTests, allowing checkouts without local tests.
 - Integration tests map to required behavior or V identifiers. Table-drive equivalent cases; avoid getter/constructor/obvious-branch tests.

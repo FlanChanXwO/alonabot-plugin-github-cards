@@ -1,65 +1,55 @@
-# AlonaBot Go 插件模板
+# GitHub Cards for AlonaBot
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[English](README.md)
 
-从这个模板创建 AlonaBot Go 插件，直接使用 Core 编码规范、集成测试、i18n、双语文档和 GitHub 自动化。本仓基于组织模板 `AlonaBot/alonabot-plugin-template`，计划发布为 `FlanChanXwO/alonabot-plugin-template`。官方插件与个人插件共用这套布局和贡献流程。
+在聊天中发送 GitHub 仓库、Issue 或 PR 链接，机器人会发出 GitHub 原生 OpenGraph 卡片。插件也支持查询详情和按会话订阅 GitHub 更新。
 
-## 创建插件
+## 安装
 
-1. 在 GitHub 选择 **Use this template → Create a new repository**，仓库名使用 `alonabot-plugin-<name>`。
-2. 克隆新仓库，在根目录运行改名脚本：
+使用 AlonaBot 0.5.0，在 CLI 安装并确认信任来源：
 
 ```fish
-bash scripts/rename.sh AlonaBot builtin
+alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-这个例子用于创建 `AlonaBot/alonabot-plugin-builtin`。个人插件填写自己的账号和小写短名，例如 `my-plugin`，省略 `alonabot-plugin-` 前缀。Go 包名去掉连字符（`myplugin`）。脚本对尚未改名的模板执行一次，使用普通文件移动。
+## 使用
 
-开发前核对这些替换：
-
-| 位置 | 替换或检查内容 |
+| 命令 | 示例与作用 |
 | --- | --- |
-| [go.mod](go.mod)、Go import | `github.com/OWNER/alonabot-plugin-example` → 自己的 module 路径 |
-| [plugin.go](plugin.go)、[plugin_test.go](plugin_test.go)、[internal/example](internal/example) | `example` 包名与实现目录 → 自己的 Go 包名 |
-| [cmd/alonabot-plugin-example](cmd/alonabot-plugin-example) | 可执行入口目录 → `alonabot-plugin-<name>` |
-| [plugin.yaml](plugin.yaml) | ID、名称、作者、来源和描述；source 与新仓库一致 |
-| [LICENSE](LICENSE) | `OWNER` 与版权年份 |
-| 文档、公共技能与 GitHub 设置 | 改名后的路径、项目介绍、标签、按需配置的指派人与仓库 URL |
+| `/ghlink on/off` | 打开或关闭当前会话的链接卡片。 |
+| `/ghissue`、`/ghpr` | `/ghissue owner/repo#123`、`/ghpr owner/repo 123`；有默认仓库或唯一订阅仓库时可只填编号。 |
+| `/ghreadme` | `/ghreadme owner/repo`，优先发送 README 图片，渲染失败时发送全文。 |
+| `/ghlimit` | 查看 GitHub API 限额和重置时间。 |
+| `/ghdefault [owner/repo]` | 设置或查看当前会话的默认仓库；订阅成功时也会更新默认仓库。 |
+| `/ghsub owner/repo [分支] [事件,事件]` | 如 `/ghsub owner/repo main issues,commits`，也可写 `/ghsub owner/repo/main issues,commits`。 |
+| `/ghunsub [owner/repo] [分支] [事件,事件]` | 用订阅时相同的参数取消；省略参数则取消当前会话全部订阅。 |
+| `/ghlist` | 列出当前会话的订阅。 |
 
-脚本替换 module、import、包名、目录、插件 ID/name/source/author、版权人和对应公共文本。描述、版权年份与项目特有文档手动修改。手动替换步骤见[开发指南](docs/development.zh-CN.md)。
+`/ghdef`、`/ghis`、`/ghrate` 分别是默认仓库、Issue、限额命令的别名。命令前缀由 AlonaBot 配置。查询和订阅面向公开仓库，避免把插件凭证可见的私有仓库内容带进共享聊天。
 
-## 运行示例
+## 配置通知
 
-使用 `go.mod` 声明的 Go 版本，本地由 asdf 管理。保留模板的 SDK 声明 `latest`，按 CI 相同方式拉取：
+在 WebUI 的插件配置中设置：
 
-```fish
-go get github.com/AlonaBot/AlonaBot@latest
-go mod download github.com/AlonaBot/AlonaBot
-env GOTOOLCHAIN=(go env GOVERSION) go -C (go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot) install ./cmd/alonabot
-alonabot run . --data-dir ./data
-```
+- `auto_resolve_links`：默认自动发卡片；会话可以用 `/ghlink` 覆盖。
+- `check_interval`：默认为 30 分钟。轮询窗口内新建的 `issues`、`prs`、`commits` 和已发布的 `releases`；分支筛选用于提交，按提交时间检查。要接收更早创建的提交随后推入分支的通知，请使用 Webhook。订阅从当前时间开始。
+- `github_token`：可选，提升 API 限额。通过插件的 Secret 字段填写。
+- `enable_webhook`、`webhook_secret`：切换至 Webhook 时，先设置 Secret，再启用并重载插件。轮询随之停止；切回时从当前时间继续。仅 Webhook 支持的事件在轮询模式下会标记为需 Webhook。
 
-将 Go bin 目录加入 PATH。在交互终端输入 `/hello`，默认回复 `Hello AlonaBot`。开发模式会在源码变化后重载。配置、语言和平台使用见[使用指南](docs/usage.zh-CN.md)。
+在 GitHub 仓库的 **Settings → Webhooks** 设定 HTTPS 地址
+`https://<你的 AlonaBot 域名>/plugins/alonabot-plugin-github-cards/github/webhook`，
+Content type 选 `application/json`，填写相同 Secret。按需选择 Issues、Issue comments、Pull requests、Pull request reviews、Pull request review comments/threads、Commit comments、Discussions、Discussion comments、Pushes、Releases、Forks、Stars、Branch or tag creation。订阅筛选名分别为 `issues`、`issue_comment`、`prs`、`pull_request_review`、`pull_request_review_comment`、`pull_request_review_thread`、`commit_comment`、`discussion`、`discussion_comment`、`commits`、`releases`、`fork`、`star`、`create`。分支筛选用于带分支的投递；仓库级事件保持生效。
 
-Go 会将 `latest` 解析为具体版本并更新 `go.mod`/`go.sum`，派生仓库中应审阅这些变化。CI 与发布保留组织模板的 `go get ...@latest` 步骤。
+## 开发与来源
 
-## 开发、测试与发布
+使用 Go 1.27.3 和 AlonaBot CLI 0.3.3。运行 `go test ./...`、`alonabot check .` 和 `alonabot test .`；版本标签触发打包和 GitHub Release。
 
-`plugin.go` 创建插件，`internal/example/register.go` 集中登记全部命令，`internal/example/handler/` 每个命令一个文件，业务逻辑归 `internal/example/`。`cmd/alonabot-plugin-example/main.go` 调用 `sdk.Run`。命令直接登记在根插件。
+移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 AGPL-3.0。README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（Copyright 2014–2021 Adobe，SIL OFL 1.1；见 [字体许可](internal/githubcards/fonts/OFL.txt)）。
 
-```fish
-go build ./...
-go vet ./...
-go test ./...
-alonabot check .
-alonabot test .
-alonabot pack . --target linux/amd64 --out bin
-```
+## 工程与开发
 
-[plugin_test.go](plugin_test.go) 使用真实 Core 与测试 Adapter 进行集成测试。发布时更新 `plugin.yaml` 与 `changelog/<版本>/en-US.md`、`zh-CN.md`，推送匹配的 `v*` 标签。发布工作流通过 `scripts/release.sh` 打包五平台归档并生成双语说明。
+自动发送 GitHub 链接卡片，查询 Issue、PR、README 和 API 限额，并通过轮询或签名 Webhook 投递仓库订阅。
 
-- [使用](docs/usage.zh-CN.md) · [开发](docs/development.zh-CN.md) · [发布](docs/releasing.zh-CN.md)
-- [贡献指南](CONTRIBUTING.zh-CN.md) · [编码规范](docs/coding-standards.zh-CN.md)
-- [组件开发文档](https://alonabot.github.io/)
+基于个人模板创建，工程维护方式沿用 RSS 插件。SDK 与 CI／发行使用 `@latest`，CLI 与实际解析的 SDK 匹配。
 
-[MIT License](LICENSE)
+[使用](docs/usage.zh-CN.md) · [开发](docs/development.zh-CN.md) · [架构](ARCHITECTURE.md) · [规范](docs/coding-standards.zh-CN.md) · [贡献](CONTRIBUTING.zh-CN.md)

@@ -1,5 +1,37 @@
 {
   "messages": {
-    "hello": "Hello {recipient}"
+    "github.link_usage": "Usage: /ghlink on/off",
+    "github.link_status": "GitHub link cards: {state}",
+    "github.default_none": "No default repository in this conversation",
+    "github.default_repo": "Default repository: {repo}",
+    "github.request_failed": "GitHub request failed: {error}",
+    "github.issue": "Issue #{number} · {title}\nState: {state} · @{user} · Comments: {comments}\n{url}\n{body}",
+    "github.pr": "PR #{number} · {title}\nState: {state} · @{user}\n{head} → {base} · +{additions} −{deletions}\n{url}\n{body}",
+    "github.readme_usage": "Usage: /ghreadme owner/repo",
+    "github.rate": "{name}: {remaining}/{limit} · resets {reset}",
+    "github.filter_usage": "Usage: owner/repo [branch] [event,event]",
+    "github.already_subscribed": "Already subscribed: {label}",
+    "github.subscribed": "Subscribed: {label}",
+    "github.unsubscribed": "Unsubscribed {count} subscriptions",
+    "github.no_subscriptions": "No GitHub subscriptions in this conversation",
+    "github.subscriptions": "GitHub subscriptions:\n{entries}",
+    "github.webhook_only": "{label} (Webhook only: {events})",
+    "github.new_issue": "GitHub · {repo}\nNew {label} #{number}: {title}\n{url}",
+    "github.new_commit": "GitHub · {repo}\nNew commit: {title}\n{url}",
+    "github.new_release": "GitHub · {repo}\nNew release: {tag} {title}\n{url}",
+    "github.event.issues": "Issue",
+    "github.event.issue_comment": "Issue comment",
+    "github.event.pull_request": "PR",
+    "github.event.pull_request_review": "PR review",
+    "github.event.pull_request_review_comment": "PR review comment",
+    "github.event.pull_request_review_thread": "PR review thread",
+    "github.event.commit_comment": "Commit comment",
+    "github.event.discussion": "Discussion",
+    "github.event.discussion_comment": "Discussion comment",
+    "github.event.fork": "Fork",
+    "github.event.star": "Star",
+    "github.event.create": "Create",
+    "github.event.push": "Push",
+    "github.event.release": "Release"
   }
 }

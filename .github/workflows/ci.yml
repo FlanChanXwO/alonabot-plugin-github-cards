@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          submodules: recursive
           fetch-depth: 0
       - name: Check main branch file scope
         if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
@@ -34,8 +35,8 @@ jobs:
           rejected=0
           while IFS= read -r -d '' path; do
             case "$path" in
-              # 公共维护技能。
-              .agents/skills/*/SKILL.md|.agents/skills/*/agents/openai.yaml)
+              # 共享技能目录软链接。
+              .agents/skills)
                 ;;
               # 个人维护资料。
               .agents/*|spec/*|docs/specs/*|docs/adr/*|docs/goals/*|docs/execution-order.md|docs/benchmarks.md|maintenance/*|goal-[0-9]*/*)
@@ -95,6 +96,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          submodules: recursive
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
         if: needs.repository.outputs.has_go == 'true' || needs.repository.outputs.has_component == 'true'
         with:

@@ -32,7 +32,7 @@ git push origin v0.1.0
 Pushing a `v*` tag triggers [.github/workflows/release.yml](../.github/workflows/release.yml). It obtains the SDK with the existing `go get ...@latest` command, builds a matching CLI, runs tests, vet and `alonabot check .`, then calls [scripts/release.sh](../scripts/release.sh):
 
 ```fish
-bash scripts/release.sh v0.1.0 OWNER/alonabot-plugin-example
+bash scripts/release.sh v0.1.0 FlanChanXwO/alonabot-plugin-github-cards
 ```
 
 The script checks the tag/version, source/repository and both changelog files, rebuilds `dist/`, packages all five targets, and verifies each archive's `LICENSE`. It writes `dist/notes.md` under `## English` and `## 简体中文`, removes the first version heading, normalizes category headings to `###` and preserves fenced code. The workflow publishes the archives and notes as a GitHub Release. Source downloads are supplied by GitHub.

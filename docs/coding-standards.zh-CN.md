@@ -1,8 +1,8 @@
 # AlonaBot 编码规范
 
-[English](https://github.com/AlonaBot/AlonaBot/blob/main/docs/coding-standards.md)
+[English](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/standards/README.md)
 
-本文是 Core、SDK、协议与示例代码的编码和测试提交规则，PR 审查按本文检查。贡献流程见[贡献指南](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.zh-CN.md)，模块边界见[架构地图](https://github.com/AlonaBot/AlonaBot/blob/main/ARCHITECTURE.md)。
+本文是 Core、SDK、协议与示例代码的编码和测试提交规则，PR 审查按本文检查。贡献流程见[贡献指南](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.zh-CN.md)，模块边界见[架构地图](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/architecture/README.md)。
 
 ## 风格基线
 
@@ -52,7 +52,7 @@
 
 ## 日志用默认 Logger，依赖显式传递
 
-Core 进程只有一个日志出口，使用 Go 标准库 `log/slog`，字段、格式和级别见[日志说明](https://github.com/AlonaBot/AlonaBot/blob/main/docs/management-api.zh-CN.md#core-设置与-http-入口)。
+Core 进程只有一个日志出口，使用 Go 标准库 `log/slog`，字段、格式和级别见[日志说明](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/reference/management/README.md#core-设置与-http-入口)。
 
 - 每条日志正文写成可独立读懂的句子，DEBUG 也遵循同一规则：明确组件或路由、动作和结果，失败或状态变化时交代原因。结构化字段用于筛选与 Trace 关联，阅读正文就能理解发生了什么。例如写 `Component rollpig changed from ACTIVE to QUIESCING: idle timeout`，避免只写泛化的状态变化标题再附字段。摘要遵守消息正文、凭据等敏感信息的保护规则。
 - `cmd/alonabot` 在 `logging.Open` 成功后立即调用 `slog.SetDefault(out.Logger())`，然后再构造 Core 组件。`internal/core` 下的包在记录处调用 `slog.Info`、`slog.Warn`、`slog.Error`、`slog.With` 等包函数；不在构造函数、结构字段或包级变量里保存 `slog.Default()` 或它的 `With` 结果。
@@ -196,7 +196,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 - **集成测试**通过组件的公开入口驱动真实的协作方，例如真实的插件进程、两端都是真实代码的 Session 连接、真实的 SQLite、真实的文件系统和系统锁。外部平台可以用仓库提供的模拟服务替代（例如内存 Adapter、本地 Bot API 模拟服务），但不能用假实现替换仓库里的其他组件。
 - **协议编号检查**只有 `contracts/wirespec_test.go`，用来防止误改协议字段号和枚举值。
 - **不提交绑定 SDK API 的测试**：`sdk/` 不提交测试；`internal/core/supervisor/` 只保留 `supervisor_test.go`，其中不依赖 SDK API；不新增 `testdata` 测试插件。这些验证写在 `*_local_test.go`，结果写进 PR。
-- **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试，场景只放规格要求的主路径和只有跨进程才会暴露的失败。多列测试时，在 PR 正文写明理由。其余分项用本地测试取证，按[开发指南](https://github.com/AlonaBot/AlonaBot/blob/main/docs/development.zh-CN.md#验证改动)记录实际输入、命令、平台与结果。
+- **数量**：一个 PR 默认只提交一个覆盖主路径的集成测试，场景只放规格要求的主路径和只有跨进程才会暴露的失败。多列测试时，在 PR 正文写明理由。其余分项用本地测试取证，按[开发指南](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/development/verification.md#验证改动)记录实际输入、命令、平台与结果。
 - 单元测试、边界穷举、回归复现和临时测试，写在包目录下以 `_local_test.go` 结尾的文件里。这类文件已被 `.gitignore` 忽略，写多少都可以，不会被提交。不在 Go 包内的一次性脚本放在 `tmp/test/`。
 - **前端**：CI 不跑前端，提交的前端测试没有门禁。纯函数的测试（Schema 解析、patch 构造、API 客户端的请求格式）写在以 `.local.test.ts` 或 `.local.test.tsx` 结尾的文件里，它们已被 `.gitignore` 忽略，vitest 的默认匹配也能运行它们。`npm run test` 使用 `vitest run --passWithNoTests`，没有本地测试的检出也能通过。
 - 提交的集成测试要对应规格中的行为或 V 编号：同类情况合并成表驱动测试，不为 getter、构造函数或显而易见的分支写测试。

@@ -1,26 +1,13 @@
-# 插件开发约定
+# GitHub Cards 开发约定
 
-本仓是 AlonaBot Go 插件模板；派生仓库维护自己的插件，公开入口是 `plugin.go`，命令集中登记在 `internal/example/register.go`，处理函数位于 `internal/example/handler/`，业务逻辑归 `internal/example/`；进程入口为 `cmd/alonabot-plugin-example/main.go`。SDK、协议与 Core 在 [Core 仓库](https://github.com/AlonaBot/AlonaBot)维护，安装与通用使用文档在[文档站](https://alonabot.github.io/)。
+公开入口在根包 New；注册位于 internal/githubcards。自动发送 GitHub 链接卡片，查询 Issue、PR、README 和 API 限额，并通过轮询或签名 Webhook 投递仓库订阅。
 
-## 先读什么
+按任务读取 [架构](ARCHITECTURE.md)、[编码规范](docs/coding-standards.zh-CN.md)、[开发指南](docs/development.zh-CN.md)、[贡献指南](CONTRIBUTING.zh-CN.md)和[文档索引](docs/index.zh-CN.md)。共享技能由个人模板子模块提供，本仓文档定义实际路径和验证方式。
 
-维护技能位于 `.agents/skills/`，客户端未自动发现时直接读取下表链接；只加载本次任务需要的入口。
-
-| 任务 | 先读 | 完成前检查 |
-| --- | --- | --- |
-| 实现、诊断或重构代码 | [开发技能](.agents/skills/alonabot-develop/SKILL.md)、[编码规范](docs/coding-standards.zh-CN.md)、[开发指南](docs/development.zh-CN.md) | 入口、调用者与必要相邻修改完整 |
-| 新增或修改代码注释 | [注释技能](.agents/skills/alonabot-code-commenting/SKILL.md) | 包文档、文档注释、字段与 step 注释符合现状 |
-| 选择测试或记录验证 | [测试技能](.agents/skills/alonabot-test/SKILL.md)、[开发指南](docs/development.zh-CN.md) | 只提交覆盖真实入口的集成测试；本地测试写在 `*_local_test.go` |
-| 审查分支、commit 或 PR | [审查技能](.agents/skills/alonabot-review/SKILL.md) | 行为与规范两轴，问题有位置、影响和修复方案 |
-| 准备 PR 或诊断 CI | [PR 技能](.agents/skills/alonabot-pr/SKILL.md)、[贡献指南](CONTRIBUTING.zh-CN.md) | 授权、模板、当前 head 的检查及真实未运行项 |
-| 修改文档、changelog、AGENTS 或技能 | [文档技能](.agents/skills/alonabot-docs/SKILL.md) | 权威单一、链接有效、中英同步 |
-| 打包与发布 | [发布指南](docs/releasing.zh-CN.md) | 发布授权与版本记录 |
-
-## 工作约定
-
-- 沟通、内部维护说明、代码注释和 commit message 使用简体中文；日志、错误、标识符与 CLI 输出使用英文；公开文档中英同步。
-- 先读受影响代码、调用方和当前 diff，保留其他维护者改动；Git 写操作在独立 worktree，提交与远端操作按明确授权执行。
-- 新依赖先说明必要性与替代方案，取得维护者批准。
-- 编码规范同步自 Core：修改规则先改 Core，再同步到本仓；本仓只维护其中的「本仓差异」。
-- 不把模拟端、fixture 或交叉编译结果记成真实平台的验证。
-- 个人维护资料（ADR、spec、goal）不进入本仓 main，CI 会拒绝；凭据、运行数据和临时文件留在本机。
+- 修改使用独立 worktree；提交、推送、发行及部署按本次明确授权执行。
+- 注释和内部维护文字用简体中文；日志、错误及 CLI 输出用英文；公开文档中英同步。
+- New 每次创建独立状态；注册直接连接具名处理函数；状态、资源和生命周期由对应业务包持有。
+- 仅在外部输入边界校验；错误保留原因与部分成功；新依赖先说明必要性并取得批准。
+- 主路径集成测试随源码维护；细项验证放忽略的 *_local_test.go。真实平台与模拟端证据分别记录。
+- SDK 沿用 @latest 策略，CLI 从实际 SDK 模块构建。共享技能更新通过审阅子模块提交完成。
+- ADR、spec、计划、凭据、运行数据与临时产物留在本机维护区或忽略路径。
