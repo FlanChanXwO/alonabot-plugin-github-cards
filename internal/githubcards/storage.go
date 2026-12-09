@@ -46,7 +46,7 @@ func (s *cards) recordMode(ctx context.Context) (err error) {
 	}()
 	if !s.webhook {
 		if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET since=?
-   WHERE EXISTS(SELECT 1 FROM notification_mode WHERE webhook=1)`, time.Now().Unix()+1); err != nil {
+   WHERE session NOT LIKE ? AND EXISTS(SELECT 1 FROM notification_mode WHERE webhook=1)`, time.Now().Unix()+1, legacySessionPrefix+"%"); err != nil {
 			return err
 		}
 	}

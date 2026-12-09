@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/google/go-github/v93/github"
 )
 
@@ -64,7 +65,9 @@ func (s *cards) pollUpdates(ctx context.Context, cutoff int64) error {
 	return errors.Join(problems...)
 }
 
+// pollRepo 合并同一仓库的查询，但仅在对应订阅的查询和投递都成功后推进游标。
 func (s *cards) pollRepo(ctx context.Context, group []subscriber, cutoff int64) error {
+	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].repo
 	if _, err := publicRepo(ctx, s.api, repo); err != nil {
 		return err
@@ -86,6 +89,7 @@ func (s *cards) pollRepo(ctx context.Context, group []subscriber, cutoff int64) 
 			}
 		}
 	}
+	// 2. 每种来源只请求一次，分别保留其结果和错误。
 	var repoItems []update
 	var issueErr, releaseErr error
 	if base.needed["issues"] || base.needed["prs"] {
@@ -105,6 +109,7 @@ func (s *cards) pollRepo(ctx context.Context, group []subscriber, cutoff int64) 
 		items, err := s.commitsSince(ctx, owner, name, branch, since)
 		commits[branch] = branchResult{items, err}
 	}
+	// 3. 按各订阅自己的游标与筛选条件投递；保留失败来源的游标供下轮继续。
 	var errs []error
 	for _, sub := range group {
 		if sub.since > cutoff {
@@ -165,7 +170,7 @@ func (s *cards) issuesSince(ctx context.Context, owner, repo string, since int64
 				kind, label = "prs", "PR"
 			}
 			out = append(out, update{kind, fmt.Sprintf("%s:%d", kind, item.GetNumber()),
-				sdk.T(ctx, "github.new_issue", "repo", owner+"/"+repo, "label", label, "number", item.GetNumber(), "title", item.GetTitle(), "url", item.GetHTMLURL()), at})
+				i18n.T(ctx, "github.new_issue", "repo", owner+"/"+repo, "label", label, "number", item.GetNumber(), "title", item.GetTitle(), "url", item.GetHTMLURL()), at})
 		}
 		if resp.NextPage == 0 {
 			return out, nil
@@ -190,7 +195,7 @@ func (s *cards) commitsSince(ctx context.Context, owner, repo, branch string, si
 			at := commit.GetCommitter().GetDate().Unix()
 			title, _, _ := strings.Cut(commit.GetMessage(), "\n")
 			out = append(out, update{"commits", "commit:" + item.GetSHA(),
-				sdk.T(ctx, "github.new_commit", "repo", owner+"/"+repo, "title", title, "url", item.GetHTMLURL()), at})
+				i18n.T(ctx, "github.new_commit", "repo", owner+"/"+repo, "title", title, "url", item.GetHTMLURL()), at})
 		}
 		if resp.NextPage == 0 {
 			return out, nil
@@ -213,7 +218,7 @@ func (s *cards) releasesSince(ctx context.Context, owner, repo string, since int
 				continue
 			}
 			out = append(out, update{"releases", fmt.Sprintf("release:%d", item.GetID()),
-				sdk.T(ctx, "github.new_release", "repo", owner+"/"+repo, "tag", item.GetTagName(), "title", item.GetName(), "url", item.GetHTMLURL()), at})
+				i18n.T(ctx, "github.new_release", "repo", owner+"/"+repo, "tag", item.GetTagName(), "title", item.GetName(), "url", item.GetHTMLURL()), at})
 		}
 		if resp.NextPage == 0 {
 			return out, nil

@@ -47,10 +47,11 @@ func githubFixture(t *testing.T) *sdk.Plugin {
 
 func testCommandsAndCards(t *testing.T) {
 	p := githubFixture(t)
-	p.Raw().ID("test.raw").Handle(func(*sdk.CommandContext) error { return nil })
-	h := plugintest.Start(t, plugintest.Plugin(p), plugintest.Config(p, `{"check_interval":1}`))
+	p.Raw().ID("test.raw").Handle(func(*sdk.MessageContext) error { return nil })
+	h := plugintest.New(t).Plugin(p).Config(p, `{"check_interval":1}`).Start()
 	alice, bob := plugintest.User{ID: "alice"}, plugintest.User{ID: "bob"}
-	a, b := plugintest.Private(alice.ID), plugintest.Group("github-cards")
+	// 刻意给私聊与群聊使用相同的平台 ID，验证 SDK 0.6 会话键区分两者。
+	a, b := plugintest.Private(alice.ID), plugintest.Group(alice.ID)
 	reply := func(chat plugintest.Chat, user plugintest.User, input, want string) {
 		t.Helper()
 		got := h.Text(chat, user, input)
@@ -81,7 +82,7 @@ func testCommandsAndCards(t *testing.T) {
 		t.Fatalf("card after /ghlink off: %+v", got.Sends)
 	}
 	debug := h.DebugClient()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, debug.URL+"/api/v1/profiles/default/platform", strings.NewReader(`{"command_prefixes":["/"],"reply":{"mention_sender":true,"quote":true,"prefix":"提示：","forward_threshold":0}}`))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, debug.URL+"/api/v2/profiles/default/platform", strings.NewReader(`{"command_prefixes":["/"],"reply":{"mention_sender":true,"quote":true,"prefix":"提示：","forward_threshold":0}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,46 +108,59 @@ func testCommandsAndCards(t *testing.T) {
 	reply(a, alice, "/ghunsub org/repo main issues,issue_comment", "Unsubscribed 1 subscriptions")
 }
 
+// triggerJobSends 同时观察任务回调和平台实际发送：独立的 send.Send 没有事件 trace，归入后台记录。
+func triggerJobSends(t *testing.T, h *plugintest.Harness, p *sdk.Plugin, id string) []plugintest.Sent {
+	t.Helper()
+	result := h.Trigger(p, id)
+	for _, outcome := range result.Outcomes {
+		if outcome.Err != nil {
+			t.Fatalf("%s: %v", id, outcome.Err)
+		}
+	}
+	return append(result.Sends, h.TakeBackgroundSends()...)
+}
+
 func testPollingUsesBaselineAndCursor(t *testing.T) {
 	p := githubFixture(t)
-	var session context.Context
 	var db *sql.DB
 	p.OnReady(func(ctx context.Context) error {
-		session = context.WithoutCancel(ctx)
 		var err error
 		db, err = sqlitedb.Open(ctx)
 		return err
 	})
-	h := plugintest.Start(t, plugintest.Plugin(p), plugintest.Config(p, `{"check_interval":1}`))
+	h := plugintest.New(t).Plugin(p).Config(p, `{"check_interval":1}`).Start()
 	alice := plugintest.User{ID: "alice"}
 	got := h.Text(plugintest.Private(alice.ID), alice, "/ghsub org/repo issues")
 	if len(got.Sends) != 1 {
 		t.Fatalf("subscribe: %+v", got)
 	}
 	ctx := t.Context()
-	_, err := db.ExecContext(ctx, "UPDATE subscriptions SET since=?", time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC).Unix())
-	if err != nil {
+	// 游标应排除 2019 年的旧 issue，并接收一分钟前的新 issue。
+	baseline := time.Now().Add(-time.Hour).Unix()
+	if _, err := db.ExecContext(ctx, "UPDATE subscriptions SET since=?", baseline); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.ExecContext(ctx, "UPDATE subscriptions SET since=?", time.Now().Add(-time.Hour).Unix()); err != nil {
-		t.Fatal(err)
-	}
-	_ = session
-	first := h.Trigger(p, "github-poll")
-	second := h.Trigger(p, "github-poll")
-	if len(second.Sends) != 0 {
+	sent := triggerJobSends(t, h, p, "github-poll")
+	second := triggerJobSends(t, h, p, "github-poll")
+	if len(second) != 0 {
 		t.Fatalf("duplicate poll: %+v", second)
 	}
-	sent := first.Sends
-	if len(sent) != 1 || !strings.Contains(sent[0].Text(), "Example issue") {
+	if len(sent) != 1 || sent[0].To != message.SID(plugintest.InstanceID, message.ChatPrivate, alice.ID, "") || !strings.Contains(sent[0].Text(), "Example issue") {
 		t.Fatalf("poll messages: %+v", sent)
+	}
+	var cursor int64
+	if err := db.QueryRowContext(ctx, "SELECT since FROM subscriptions").Scan(&cursor); err != nil {
+		t.Fatal(err)
+	}
+	if cursor <= baseline {
+		t.Fatalf("poll kept old cursor: baseline=%d, got=%d", baseline, cursor)
 	}
 }
 
 func testWebhookSignatureFilterAndDeduplication(t *testing.T) {
 	p := githubFixture(t)
 	const secret = "test secret"
-	h := plugintest.Start(t, plugintest.Plugin(p), plugintest.Config(p, `{"enable_webhook":true,"webhook_secret":"test secret"}`))
+	h := plugintest.New(t).Plugin(p).Config(p, `{"enable_webhook":true,"webhook_secret":"test secret"}`).Start()
 	alice := plugintest.User{ID: "alice"}
 	a := plugintest.Private(alice.ID)
 	h.Text(a, alice, "/ghsub org/repo issues")
@@ -181,10 +195,16 @@ func testWebhookSignatureFilterAndDeduplication(t *testing.T) {
 			t.Fatalf("%s: %d", kind, got)
 		}
 	}
-	result := h.Trigger(p, "github-webhook-delivery")
-	sent := result.Sends
-	if len(sent) != 1 || !strings.Contains(sent[0].Text(), "Webhook example") {
+	sent := triggerJobSends(t, h, p, "github-webhook-delivery")
+	if len(sent) != 1 || sent[0].To != message.SID(plugintest.InstanceID, message.ChatPrivate, alice.ID, "") || !strings.Contains(sent[0].Text(), "Webhook example") {
 		t.Fatalf("webhook messages: %+v", sent)
+	}
+	// 首次投递出队后重放，不能只靠待处理队列的唯一键来去重。
+	if got := hook("issues", "same", body, secret); got != http.StatusNoContent {
+		t.Fatalf("redelivery: HTTP %d", got)
+	}
+	if again := triggerJobSends(t, h, p, "github-webhook-delivery"); len(again) != 0 {
+		t.Fatalf("duplicate webhook delivery: %+v", again)
 	}
 }
 
@@ -194,7 +214,7 @@ type fixtureTransport struct {
 }
 
 func (f fixtureTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	if request.URL.Host != "api.github.com" && request.URL.Host != "api.lolicon.app" && request.URL.Host != "i.pximg.net" {
+	if request.URL.Host != "api.github.com" {
 		return f.base.RoundTrip(request)
 	}
 	local := request.Clone(request.Context())

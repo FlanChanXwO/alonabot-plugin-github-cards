@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/google/go-github/v93/github"
 )
 
@@ -34,7 +35,9 @@ type hookPayload struct {
 	PR                                                  *hookObject `json:"pull_request"`
 }
 
+// hook 认证 GitHub 请求并持久化通知；HTTP 成功只表示已受理，不表示已发到聊天。
 func (s *cards) hook(w http.ResponseWriter, r *http.Request) {
+	// 1. 先验证原始请求体上的签名，再读取事件内容。
 	if !s.webhook {
 		http.NotFound(w, r)
 		return
@@ -49,6 +52,7 @@ func (s *cards) hook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return
 	}
+	// 2. 只接收支持的公开仓库事件，并用 GitHub 的投递 ID 关联重放。
 	kind := github.WebHookType(r)
 	id := github.DeliveryID(r)
 	if id == "" {
@@ -80,6 +84,7 @@ func (s *cards) hook(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
+	// 3. 先将匹配的通知入队，再确认请求；定时任务负责发送。
 	repo := strings.ToLower(payload.Repository.GetFullName())
 	subs, err := s.subscribers(r.Context(), "", "", repo)
 	if err != nil {
@@ -116,11 +121,11 @@ func allowsHook(f filter, kind, ref string) bool {
 
 func (p hookPayload) message(ctx context.Context, kind string) string {
 	labels := map[string]string{
-		"issues": sdk.T(ctx, "github.event.issues"), "issue_comment": sdk.T(ctx, "github.event.issue_comment"), "pull_request": sdk.T(ctx, "github.event.pull_request"),
-		"pull_request_review": sdk.T(ctx, "github.event.pull_request_review"), "pull_request_review_comment": sdk.T(ctx, "github.event.pull_request_review_comment"),
-		"pull_request_review_thread": sdk.T(ctx, "github.event.pull_request_review_thread"), "commit_comment": sdk.T(ctx, "github.event.commit_comment"), "discussion": sdk.T(ctx, "github.event.discussion"),
-		"discussion_comment": sdk.T(ctx, "github.event.discussion_comment"), "fork": sdk.T(ctx, "github.event.fork"), "star": sdk.T(ctx, "github.event.star"), "create": sdk.T(ctx, "github.event.create"),
-		"push": sdk.T(ctx, "github.event.push"), "release": sdk.T(ctx, "github.event.release"),
+		"issues": i18n.T(ctx, "github.event.issues"), "issue_comment": i18n.T(ctx, "github.event.issue_comment"), "pull_request": i18n.T(ctx, "github.event.pull_request"),
+		"pull_request_review": i18n.T(ctx, "github.event.pull_request_review"), "pull_request_review_comment": i18n.T(ctx, "github.event.pull_request_review_comment"),
+		"pull_request_review_thread": i18n.T(ctx, "github.event.pull_request_review_thread"), "commit_comment": i18n.T(ctx, "github.event.commit_comment"), "discussion": i18n.T(ctx, "github.event.discussion"),
+		"discussion_comment": i18n.T(ctx, "github.event.discussion_comment"), "fork": i18n.T(ctx, "github.event.fork"), "star": i18n.T(ctx, "github.event.star"), "create": i18n.T(ctx, "github.event.create"),
+		"push": i18n.T(ctx, "github.event.push"), "release": i18n.T(ctx, "github.event.release"),
 	}
 	label := labels[kind]
 	if label == "" {
@@ -227,7 +232,7 @@ type queuedWebhook struct {
 }
 
 func (s *cards) pendingWebhook(ctx context.Context) (items []queuedWebhook, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance,session,id,delivery,text FROM webhook_queue WHERE failed=0 ORDER BY rowid`)
+	rows, err := s.db.QueryContext(ctx, `SELECT instance,session,id,delivery,text FROM webhook_queue WHERE failed=0 AND session NOT LIKE ? ORDER BY rowid`, legacySessionPrefix+"%")
 	if err != nil {
 		return nil, err
 	}

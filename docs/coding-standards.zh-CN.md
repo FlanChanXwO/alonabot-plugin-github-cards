@@ -1,6 +1,6 @@
 # AlonaBot 编码规范
 
-[English](https://github.com/AlonaBot/AlonaBot/blob/main/docs/en/standards/README.md)
+[English](coding-standards.md)
 
 本文是 Core、SDK、协议与示例代码的编码和测试提交规则，PR 审查按本文检查。贡献流程见[贡献指南](https://github.com/AlonaBot/AlonaBot/blob/main/CONTRIBUTING.zh-CN.md)，模块边界见[架构地图](https://github.com/AlonaBot/AlonaBot/blob/main/docs/zh-CN/architecture/README.md)。
 
@@ -210,4 +210,4 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 
 ## 本仓差异
 
-派生仓库在此列出实际依赖及已批准的规范例外，并注明原因与适用范围；尚无差异时保留本说明。规则正文同步自 Core，统一规则先在 Core 修改。
+本插件在 `register.go` 装配 SDK，在 `subscription_filter.go` 集中纯订阅规则，轮询和 Webhook 文件各自管理投递流程。纯整理不得改动路由 ID、持久化键、游标语义或 Webhook 鉴权。已经应用的 SQLite 迁移不改写，升级用数据库副本验证。上面的 Core SQL 限制不适用于本插件。共享规则继续跟随 Core。

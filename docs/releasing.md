@@ -29,7 +29,7 @@ git push origin v0.1.0
 
 ## Automated publishing
 
-Pushing a `v*` tag triggers [.github/workflows/release.yml](../.github/workflows/release.yml). It obtains the SDK with the existing `go get ...@latest` command, builds a matching CLI, runs tests, vet and `alonabot check .`, then calls [scripts/release.sh](../scripts/release.sh):
+Pushing a `v*` tag triggers [.github/workflows/release.yml](../.github/workflows/release.yml). It uses the SDK pinned in `go.mod`, builds a matching CLI, runs tests, vet and `alonabot check .`, then calls [scripts/release.sh](../scripts/release.sh):
 
 ```fish
 bash scripts/release.sh v0.1.0 FlanChanXwO/alonabot-plugin-github-cards
@@ -37,6 +37,12 @@ bash scripts/release.sh v0.1.0 FlanChanXwO/alonabot-plugin-github-cards
 
 The script checks the tag/version, source/repository and both changelog files, rebuilds `dist/`, packages all five targets, and verifies each archive's `LICENSE`. It writes `dist/notes.md` under `## English` and `## 简体中文`, removes the first version heading, normalizes category headings to `###` and preserves fenced code. The workflow publishes the archives and notes as a GitHub Release. Source downloads are supplied by GitHub.
 
-Before retrying a failed release, read the first error and correct its cause. SDK `latest` is resolved anew by each workflow run; record the resolved version when diagnosing release behavior. This template keeps the organization template's SDK retrieval policy.
+Before retrying a failed release, read the first error and correct its cause. Build and test against the SDK recorded in the tagged commit.
 
 General installation and component development are documented on the [documentation site](https://alonabot.github.io/). Cross-component changes should be coordinated with Core maintainers and included in their integration validation.
+
+## Upgrading from 0.1.3
+
+Stop Core and back up the complete data directory before upgrading Core and GitHub Cards together. Version 0.2.0 uses protocol 2 and is not for Core 0.5.0. To return to the old stack, restore the pre-upgrade data directory as well as the old binaries.
+
+The plugin rewrites known OneBot11 and QQ chat addresses in all four tables without changing settings, cursors, delivery IDs, or queued messages. Addresses whose chat type is not encoded in the old SID (such as Telegram) are retained with a `!legacy:` marker. They are paused and do not appear in the new chat's `/ghlist`. Recreate a subscription in the intended chat to start receiving **new** events there; this does not replay the old queue or recover its cursor. To recover the exact old state, identify the original destination from a trusted Core chat record before mapping it in an offline database copy. Never infer the type or instance from an unverified ID.

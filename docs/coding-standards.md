@@ -210,4 +210,4 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 
 ## Repository differences
 
-Derived repositories should list actual dependencies and approved exceptions here, with their reasons and scope. Keep this placeholder until differences exist. Sync the rules above from Core; change shared rules in Core first.
+This plugin keeps SDK registration in `register.go`, pure subscription rules in `subscription_filter.go`, and delivery orchestration in the polling and webhook files. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.

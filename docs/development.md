@@ -5,7 +5,6 @@ Use Go 1.27.3 managed by asdf. Initialize the personal-template submodule when c
 ```fish
 git clone --recurse-submodules https://github.com/FlanChanXwO/alonabot-plugin-github-cards.git
 cd alonabot-plugin-github-cards
-go get github.com/AlonaBot/AlonaBot@latest
 go mod download github.com/AlonaBot/AlonaBot
 set -l sdk (go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot)
 env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot

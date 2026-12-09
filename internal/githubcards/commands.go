@@ -32,7 +32,7 @@ func cardImage(ref string) message.Segment {
 	return message.ImageURL("https://opengraph.githubassets.com/" + hex.EncodeToString(nonce[:]) + "/" + strings.ReplaceAll(url.PathEscape(ref), "%2F", "/"))
 }
 
-func (s *cards) card(c *sdk.EventContext, e *message.CreatedPayload) error {
+func (s *cards) card(c *sdk.MessageContext, e *message.CreatedPayload) error {
 	ref := githubLink.FindStringSubmatch(e.Chain.Text())
 	if ref == nil {
 		return nil
@@ -46,7 +46,7 @@ func (s *cards) card(c *sdk.EventContext, e *message.CreatedPayload) error {
 		return nil
 	}
 	// 自动卡片是独立消息，避免附加平台的回复提醒、引用和前缀。
-	_, err = sdk.Send(c, c.Session(), cardImage(strings.TrimRight(ref[1], ".")), sdk.Via(c.Instance()))
+	_, err = c.Send(cardImage(strings.TrimRight(ref[1], ".")))
 	return err
 }
 

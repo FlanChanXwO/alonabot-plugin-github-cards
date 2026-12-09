@@ -6,7 +6,7 @@
 
 ## 安装
 
-使用 AlonaBot 0.5.0，在 CLI 安装并确认信任来源：
+GitHub Cards 0.2.0 面向 AlonaBot Core 0.6.0（组件协议 2）。已有安装先阅读[升级说明](docs/releasing.zh-CN.md#upgrade-013)，再通过 CLI 安装并确认信任来源：
 
 ```fish
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
@@ -50,6 +50,6 @@ Content type 选 `application/json`，填写相同 Secret。按需选择 Issues�
 
 自动发送 GitHub 链接卡片，查询 Issue、PR、README 和 API 限额，并通过轮询或签名 Webhook 投递仓库订阅。
 
-基于个人模板创建，工程维护方式沿用 RSS 插件。SDK 与 CI／发行使用 `@latest`，CLI 与实际解析的 SDK 匹配。
+开发、CI 和发版使用 `go.mod` 锁定的 SDK 版本，并构建匹配的 CLI。
 
 [使用](docs/usage.zh-CN.md) · [开发](docs/development.zh-CN.md) · [架构](ARCHITECTURE.md) · [规范](docs/coding-standards.zh-CN.md) · [贡献](CONTRIBUTING.zh-CN.md)

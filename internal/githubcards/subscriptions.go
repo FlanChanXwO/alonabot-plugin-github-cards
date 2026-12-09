@@ -9,98 +9,15 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/AlonaBot/sdk/send"
 )
-
-type filter struct{ repo, branch, events string }
 
 type subscriber struct {
 	instance, session string
 	filter
 	since int64
-}
-
-var eventAliases = map[string]string{
-	"issue": "issues", "pr": "prs", "pulls": "prs", "pull_request": "prs",
-	"commit": "commits", "push": "commits", "release": "releases",
-}
-var eventNames = []string{
-	"issues", "prs", "commits", "releases", "issue_comment", "pull_request_review",
-	"pull_request_review_comment", "pull_request_review_thread", "commit_comment",
-	"discussion", "discussion_comment", "fork", "star", "create",
-}
-
-func eventName(event string) string {
-	if name := eventAliases[event]; name != "" {
-		return name
-	}
-	return event
-}
-
-func parseEvents(input string) (string, bool) {
-	var names []string
-	for _, item := range strings.Split(strings.ToLower(input), ",") {
-		name := eventName(strings.TrimSpace(item))
-		if !slices.Contains(eventNames, name) {
-			return "", false
-		}
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return strings.Join(slices.Compact(names), ","), true
-}
-
-func parseFilter(input string) (filter, error) {
-	parts := strings.Fields(input)
-	invalid := errors.New("expected owner/repo [branch] [event,event]")
-	if len(parts) < 1 || len(parts) > 3 {
-		return filter{}, invalid
-	}
-	repoParts := strings.SplitN(parts[0], "/", 3)
-	if len(repoParts) < 2 {
-		return filter{}, invalid
-	}
-	f := filter{repo: strings.ToLower(strings.Join(repoParts[:2], "/"))}
-	if !repoName.MatchString(f.repo) {
-		return filter{}, invalid
-	}
-	if len(repoParts) == 3 {
-		if len(parts) == 3 || repoParts[2] == "" {
-			return filter{}, invalid
-		}
-		f.branch = repoParts[2]
-	}
-	switch {
-	case len(parts) == 3:
-		f.branch = parts[1]
-		var ok bool
-		if f.events, ok = parseEvents(parts[2]); !ok {
-			return filter{}, invalid
-		}
-	case len(parts) == 2:
-		if events, ok := parseEvents(parts[1]); ok {
-			f.events = events
-		} else if f.branch == "" && !strings.Contains(parts[1], ",") {
-			f.branch = parts[1]
-		} else {
-			return filter{}, invalid
-		}
-	}
-	return f, nil
-}
-
-func (f filter) allows(kind string) bool {
-	return f.events == "" || slices.Contains(strings.Split(f.events, ","), kind)
-}
-func (f filter) label() string {
-	text := f.repo
-	if f.branch != "" {
-		text += " · " + f.branch
-	}
-	if f.events != "" {
-		text += " · " + f.events
-	}
-	return text
 }
 
 func (s *cards) subscribe(c *sdk.CommandContext, args rawArgs) (err error) {
@@ -175,6 +92,10 @@ func (s *cards) subscribers(ctx context.Context, instance, session, repo string)
 	case repo != "":
 		where = " WHERE repo=?"
 		args = []any{repo}
+	default:
+		// 轮询不推进待核对的旧会话游标；Webhook 按仓库查询时仍可为它们保留待发消息。
+		where = " WHERE session NOT LIKE ?"
+		args = []any{legacySessionPrefix + "%"}
 	}
 	rows, err := s.db.QueryContext(ctx, "SELECT instance,session,repo,branch,events,since FROM subscriptions"+where+
 		" ORDER BY repo,branch,events,instance,session", args...)
@@ -207,8 +128,8 @@ func (s *cards) list(c *sdk.CommandContext) error {
 	return c.Reply(c.T("github.subscriptions", "entries", strings.Join(lines, "\n")))
 }
 
+// notify 在适配器确认收入回执后登记去重键；没有回执的失败不写入投递历史。
 func (s *cards) notify(ctx context.Context, sub subscriber, id, text string) error {
-
 	var sent bool
 	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deliveries
    WHERE instance=? AND session=? AND id=?)`, sub.instance, sub.session, id).Scan(&sent); err != nil {
@@ -217,7 +138,7 @@ func (s *cards) notify(ctx context.Context, sub subscriber, id, text string) err
 	if sent {
 		return nil
 	}
-	res, sendErr := sdk.Send(ctx, sub.session, message.Text(text), sdk.Via(sub.instance))
+	res, sendErr := send.Send(ctx, sub.session, message.Text(text))
 	if sendErr != nil && (res == nil || res.Ref() == "") {
 		return sendErr
 	}
@@ -250,7 +171,7 @@ func (s *cards) subscriptionLabel(ctx context.Context, f filter) string {
 		}
 	}
 	if len(pending) > 0 {
-		label = sdk.T(ctx, "github.webhook_only", "label", label, "events", strings.Join(pending, ","))
+		label = i18n.T(ctx, "github.webhook_only", "label", label, "events", strings.Join(pending, ","))
 	}
 	return label
 }

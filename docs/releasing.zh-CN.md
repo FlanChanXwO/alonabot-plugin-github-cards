@@ -29,7 +29,7 @@ git push origin v0.1.0
 
 ## 自动发布
 
-推送 `v*` 标签触发 [.github/workflows/release.yml](../.github/workflows/release.yml)。工作流沿用 `go get ...@latest` 拉取 SDK，构建对应 CLI，运行测试、vet 与 `alonabot check .`，再调用 [scripts/release.sh](../scripts/release.sh)：
+推送 `v*` 标签触发 [.github/workflows/release.yml](../.github/workflows/release.yml)。工作流使用 `go.mod` 锁定的 SDK，构建对应 CLI，运行测试、vet 与 `alonabot check .`，再调用 [scripts/release.sh](../scripts/release.sh)：
 
 ```fish
 bash scripts/release.sh v0.1.0 FlanChanXwO/alonabot-plugin-github-cards
@@ -37,6 +37,14 @@ bash scripts/release.sh v0.1.0 FlanChanXwO/alonabot-plugin-github-cards
 
 脚本校验标签/版本、source/仓库及两份 changelog，重建 `dist/`，打包五个目标并检查每个归档内的 `LICENSE`。`dist/notes.md` 分为 `## English` 与 `## 简体中文`，跳过首个版本标题，将分类统一为 `###` 并保留 fenced code。工作流将归档和说明发布为 GitHub Release。源码下载由 GitHub 提供。
 
-重试失败发行前，先读取首个错误并解决原因。每次工作流运行都会重新解析 SDK `latest`，排查发行行为时记录实际版本。本模板保留组织模板的 SDK 获取策略。
+重试失败发行前，先读取首个错误并解决原因。按标签提交记录的 SDK 版本构建与复验。
 
 通用安装与组件开发见[文档站](https://alonabot.github.io/)。跨组件改动与 Core 维护者协调，并纳入对应整合验证。
+
+<a id="upgrade-013"></a>
+
+## 从 0.1.3 升级
+
+停掉 Core 并备份完整数据目录，再配套升级 Core 与 GitHub Cards。0.2.0 使用协议 2，不能搭配 Core 0.5.0。退回旧版时，除了二进制，还须恢复升级前的数据目录。
+
+插件在四张表中一起改写可识别的 OneBot11、QQ 会话键，不改变设置、游标、已投递 ID 和待发消息。旧地址如果不含会话类型（如 Telegram），会带 `!legacy:` 标记保留，不会发送，也不会出现在新会话的 `/ghlist` 里。在正确会话重新订阅可以接收**新**事件，但不会恢复旧游标或补发旧队列。如需恢复原状态，先从可信 Core 会话记录确认原目标，再在离线数据库副本中核对映射；不要靠 ID 猜类型或实例。
