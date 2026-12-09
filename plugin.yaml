@@ -5,3 +5,5 @@ version: 0.1.3
 author: FlanChanXwO
 source: github.com/FlanChanXwO/alonabot-plugin-github-cards
 role: plugin
+
+icon: logo.svg
