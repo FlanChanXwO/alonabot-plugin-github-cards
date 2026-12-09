@@ -10,7 +10,7 @@ GitHub Cards 0.2.0 targets AlonaBot Core 0.6.0 (component protocol 2). On an exi
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-Ported from [Soulter's GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131), under AGPL-3.0. Noto Sans CJK SC is distributed under its [SIL Open Font License](internal/githubcards/fonts/OFL.txt).
+Ported from [Soulter's GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131), under AGPL-3.0. Noto Sans CJK SC is distributed under its [SIL Open Font License](internal/render/fonts/OFL.txt).
 
 ## Development
 

@@ -2,9 +2,17 @@
 
 本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。This page owns entry points, dependency direction and state ownership.
 
-进程入口 → 根包 New → internal/githubcards 的 Register → 业务函数。依赖只向 SDK、标准库和既有依赖流动。The executable calls the public New constructor, which creates an independent plugin and delegates registration to the internal package.
+进程入口 → 根包 `New` → `internal/handler.Register`。响应层负责 SDK 装配和用户文案；底下的业务包不依赖响应层。
 
-`internal/githubcards` 不为单一用例再建子包：`register.go` 装配 SDK；`commands.go` 处理聊天入口；`subscription_filter.go` 维护筛选语法与匹配，`subscriptions.go` 管订阅与去重；轮询、Webhook、SQLite 和会话迁移各有文件。筛选规则不访问 SDK 或数据库。
+| 包 | 职责 |
+| --- | --- |
+| `internal/handler` | `router.go` 注册响应；`repo.go`、`chat.go`、`card.go`、`subscription.go` 处理对应请求；`poll.go`、`webhook.go` 协调后台投递。 |
+| `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
+| `internal/config` | 读取 SDK 配置并检查插件启用所需的条件。 |
+| `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |
+| `internal/subscription`、`internal/render` | 订阅语法与匹配；卡片地址和 README 图片。没有独立运行状态。 |
+
+路由优先用位置参数绑定；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。
 
 受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；轮询与 Webhook 投递共享实例内互斥锁。
 

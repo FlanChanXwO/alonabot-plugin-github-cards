@@ -210,4 +210,4 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 
 ## Repository differences
 
-This plugin keeps SDK registration in `register.go`, pure subscription rules in `subscription_filter.go`, and delivery orchestration in the polling and webhook files. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.
+Keep SDK response registration in `internal/handler/router.go`, API access in `internal/github`, configuration loading in `internal/config`, and SQLite in `internal/store`. Use direct parameter binding for single-argument commands. Only use raw text handling when token binding cannot express the command. Keep domain-specific helpers out of handler orchestration. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.

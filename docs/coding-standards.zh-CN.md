@@ -210,4 +210,4 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 
 ## 本仓差异
 
-本插件在 `register.go` 装配 SDK，在 `subscription_filter.go` 集中纯订阅规则，轮询和 Webhook 文件各自管理投递流程。纯整理不得改动路由 ID、持久化键、游标语义或 Webhook 鉴权。已经应用的 SQLite 迁移不改写，升级用数据库副本验证。上面的 Core SQL 限制不适用于本插件。共享规则继续跟随 Core。
+SDK 响应在 `internal/handler/router.go` 注册，GitHub API、配置与 SQLite 分别由 `internal/github`、`internal/config`、`internal/store` 管理。单参数直接绑定，只有位置参数无法表达语法时才用原始文本。可独立使用的领域辅助函数放到对应包，不混入 Handler。纯整理不得改动路由 ID、持久化键、游标语义或 Webhook 鉴权。已经应用的 SQLite 迁移不改写，升级用数据库副本验证。上面的 Core SQL 限制不适用于本插件。共享规则继续跟随 Core。

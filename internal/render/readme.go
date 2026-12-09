@@ -1,4 +1,5 @@
-package githubcards
+// Package render renders GitHub card URLs and README images.
+package render
 
 import (
 	"bytes"
@@ -21,7 +22,8 @@ var noto []byte
 
 var readmeFont = sync.OnceValues(func() (*opentype.Font, error) { return opentype.Parse(noto) })
 
-func renderReadme(text string) (out [][]byte, err error) {
+// Readme 将全文渲染为一组 PNG 页面。
+func Readme(text string) (out [][]byte, err error) {
 	parsed, err := readmeFont()
 	if err != nil {
 		return nil, err

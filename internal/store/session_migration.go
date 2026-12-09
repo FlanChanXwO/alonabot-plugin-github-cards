@@ -1,4 +1,4 @@
-package githubcards
+package store
 
 import (
 	"context"

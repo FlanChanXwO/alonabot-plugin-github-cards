@@ -44,7 +44,7 @@ Content type 选 `application/json`，填写相同 Secret。按需选择 Issues�
 
 使用 Go 1.27.3 和 AlonaBot CLI 0.3.3。运行 `go test ./...`、`alonabot check .` 和 `alonabot test .`；版本标签触发打包和 GitHub Release。
 
-移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 AGPL-3.0。README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（Copyright 2014–2021 Adobe，SIL OFL 1.1；见 [字体许可](internal/githubcards/fonts/OFL.txt)）。
+移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 AGPL-3.0。README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（Copyright 2014–2021 Adobe，SIL OFL 1.1；见 [字体许可](internal/render/fonts/OFL.txt)）。
 
 ## 工程与开发
 

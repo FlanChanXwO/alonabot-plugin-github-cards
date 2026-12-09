@@ -64,6 +64,7 @@ func testCommandsAndCards(t *testing.T) {
 	reply(b, bob, "/ghlist", "No GitHub subscriptions")
 	reply(a, alice, "/ghdef", "org/repo")
 	reply(a, alice, "/ghis 7", "Example issue")
+	reply(a, alice, "/ghissue org/repo#7", "Example issue")
 	reply(a, alice, "/ghpr org/repo 3", "Example PR")
 	readme := h.Text(a, alice, "/ghreadme org/repo")
 	if len(readme.Sends) != 1 || len(readme.Sends[0].Chain) != 1 {
@@ -106,6 +107,9 @@ func testCommandsAndCards(t *testing.T) {
 		t.Fatalf("card image: %+v", sent[0])
 	}
 	reply(a, alice, "/ghunsub org/repo main issues,issue_comment", "Unsubscribed 1 subscriptions")
+	reply(a, alice, "/ghsub org/repo/main issues,issue_comment", "Subscribed")
+	reply(a, alice, "/ghlist", "org/repo · main · issue_comment,issues")
+	reply(a, alice, "/ghunsub", "Unsubscribed 1 subscriptions")
 }
 
 // triggerJobSends 同时观察任务回调和平台实际发送：独立的 send.Send 没有事件 trace，归入后台记录。
