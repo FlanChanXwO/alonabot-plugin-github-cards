@@ -35,87 +35,137 @@ type hookPayload struct {
 	PR                                                  *hookObject `json:"pull_request"`
 }
 
-// hook 认证 GitHub 请求并持久化通知；HTTP 成功只表示已受理，不表示已发到聊天。
+// hook 处理已注册的 GitHub Webhook。204 表示已受理或忽略，不表示已投递到聊天。
+//
+// 参数：
+//   - w：写入 GitHub 可见的 HTTP 状态。
+//   - r：包含 GitHub 事件头、签名及原始请求体。
 func (h *Handler) hook(w http.ResponseWriter, r *http.Request) {
-	// 1. 先验证原始请求体上的签名，再读取事件内容。
+	body, allowed := h.signedWebhookBody(w, r)
+	if !allowed {
+		return
+	}
+	event, accepted := readWebhookEvent(w, r, body)
+	if !accepted {
+		return
+	}
+	h.queueWebhookEvent(w, r, event)
+}
+
+type webhookEvent struct {
+	kind     string
+	delivery string
+	payload  hookPayload
+}
+
+// signedWebhookBody 检查 Webhook 开关并验证受限大小的原始请求体；拒绝时直接写入 HTTP 状态。
+//
+// 参数：
+//   - w：写入关闭或认证失败的响应。
+//   - r：提供原始请求体和 SHA-256 签名。
+//
+// 成功时返回校验过的请求体和 true；拒绝时返回 nil 和 false。
+func (h *Handler) signedWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if !h.config.WebhookEnabled {
 		http.NotFound(w, r)
-		return
+		return nil, false
 	}
-	if !strings.HasPrefix(r.Header.Get(github.SHA256SignatureHeader), "sha256=") {
+	if !strings.HasPrefix(r.Header.Get(github.SHA256SignatureHeader), webhookSignaturePrefix) {
 		http.Error(w, "signature required", http.StatusUnauthorized)
-		return
+		return nil, false
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 25*1024*1024)
+	r.Body = http.MaxBytesReader(w, r.Body, webhookMaxBodyBytes)
 	body, err := github.ValidatePayload(r, []byte(h.config.WebhookSecret))
 	if err != nil {
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
-		return
+		return nil, false
 	}
-	// 2. 只接收支持的公开仓库事件，并用 GitHub 的投递 ID 关联重放。
+	return body, true
+}
+
+// readWebhookEvent 解析已签名的请求；向 GitHub 确认 ping 和应忽略的事件。
+//
+// 参数：
+//   - w：写入终止处理的 HTTP 响应。
+//   - r：提供事件名和投递 ID；签名必须已经验证。
+//   - body：签名覆盖的原始请求体。
+//
+// 返回待处理的公开仓库事件和 true；已结束请求时返回零值和 false。
+func readWebhookEvent(w http.ResponseWriter, r *http.Request, body []byte) (webhookEvent, bool) {
 	kind := github.WebHookType(r)
 	id := github.DeliveryID(r)
-	if id == "" {
+	_, supported := subscription.ParseEvents(kind)
+	switch {
+	case id == "":
 		http.Error(w, "missing GitHub delivery ID", http.StatusBadRequest)
-		return
-	}
-	if kind != "ping" {
-		if _, ok := subscription.ParseEvents(kind); !ok {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
+		return webhookEvent{}, false
+	case kind != webhookPing && !supported:
+		w.WriteHeader(http.StatusNoContent)
+		return webhookEvent{}, false
 	}
 	event, err := github.ParseWebHook(kind, body)
-	if err != nil {
+	_, ping := event.(*github.PingEvent)
+	switch {
+	case err != nil:
 		http.Error(w, "invalid GitHub event", http.StatusBadRequest)
-		return
-	}
-	if _, ok := event.(*github.PingEvent); ok {
+		return webhookEvent{}, false
+	case ping:
 		slog.Info("GitHub webhook ping accepted", "delivery", id)
 		w.WriteHeader(http.StatusNoContent)
-		return
+		return webhookEvent{}, false
 	}
 	var payload hookPayload
-	if err := json.Unmarshal(body, &payload); err != nil || payload.Repository.GetFullName() == "" {
+	switch err := json.Unmarshal(body, &payload); {
+	case err != nil || payload.Repository.GetFullName() == "":
 		http.Error(w, "missing GitHub repository", http.StatusBadRequest)
-		return
-	}
-	if payload.Repository.GetPrivate() {
+		return webhookEvent{}, false
+	case payload.Repository.GetPrivate():
 		w.WriteHeader(http.StatusNoContent)
-		return
+		return webhookEvent{}, false
 	}
-	// 3. 先将匹配的通知入队，再确认请求；定时任务负责发送。
-	repo := strings.ToLower(payload.Repository.GetFullName())
+	return webhookEvent{kind: kind, delivery: id, payload: payload}, true
+}
+
+// queueWebhookEvent 查找订阅并先持久化通知、再确认请求；定时任务负责向聊天发送。
+//
+// 参数：
+//   - w：写入入队、忽略或失败的 HTTP 响应。
+//   - r：提供已验证的签名及请求上下文。
+//   - event：已解析且属于公开仓库的事件。
+func (h *Handler) queueWebhookEvent(w http.ResponseWriter, r *http.Request, event webhookEvent) {
+	repo := strings.ToLower(event.payload.Repository.GetFullName())
 	subs, err := h.store.ForRepository(r.Context(), repo)
 	if err != nil {
 		slog.Error("read GitHub webhook subscriptions", "error", err)
 		http.Error(w, "subscription lookup failed", http.StatusInternalServerError)
 		return
 	}
-	if !subscription.AllowsAction(kind, payload.Action) {
+	if !subscription.AllowsAction(event.kind, event.payload.Action) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if err := h.enqueueWebhook(r, subs, kind, id, payload); err != nil {
-		slog.Error("queue GitHub webhook notifications", "delivery", id, "error", err)
+	if err := h.enqueueWebhook(r, subs, event.kind, event.delivery, event.payload); err != nil {
+		slog.Error("queue GitHub webhook notifications", "delivery", event.delivery, "error", err)
 		http.Error(w, "notification queue unavailable", http.StatusInternalServerError)
 		return
 	}
-	slog.Info("GitHub webhook accepted", "delivery", id, "event", kind, "repository", repo)
+	slog.Info("GitHub webhook accepted", "delivery", event.delivery, "event", event.kind, "repository", repo)
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// message 组装 Webhook 聊天文案；已合并的 PR 不显示成普通关闭。
+//
+// 参数：
+//   - ctx：提供插件的本地化上下文。
+//   - kind：GitHub 事件名。
+//
+// 返回按当前语言生成的多行通知文本。
 func (p hookPayload) message(ctx context.Context, kind string) string {
-	labels := map[string]string{
-		"issues": i18n.T(ctx, "github.event.issues"), "issue_comment": i18n.T(ctx, "github.event.issue_comment"), "pull_request": i18n.T(ctx, "github.event.pull_request"),
-		"pull_request_review": i18n.T(ctx, "github.event.pull_request_review"), "pull_request_review_comment": i18n.T(ctx, "github.event.pull_request_review_comment"),
-		"pull_request_review_thread": i18n.T(ctx, "github.event.pull_request_review_thread"), "commit_comment": i18n.T(ctx, "github.event.commit_comment"), "discussion": i18n.T(ctx, "github.event.discussion"),
-		"discussion_comment": i18n.T(ctx, "github.event.discussion_comment"), "fork": i18n.T(ctx, "github.event.fork"), "star": i18n.T(ctx, "github.event.star"), "create": i18n.T(ctx, "github.event.create"),
-		"push": i18n.T(ctx, "github.event.push"), "release": i18n.T(ctx, "github.event.release"),
-	}
-	label := labels[kind]
-	if label == "" {
-		label = kind
+	label := kind
+	if key, ok := webhookLabelKeys[kind]; ok {
+		if translated := i18n.T(ctx, key); translated != "" {
+			label = translated
+		}
 	}
 	action := p.Action
 	if kind == "pull_request" && action == "closed" && p.PR != nil && p.PR.Merged {
@@ -159,10 +209,20 @@ func (p hookPayload) message(ctx context.Context, kind string) string {
 	return text
 }
 
+// enqueueWebhook 为匹配事件和分支的订阅者写入通知队列；去重键使用已验证的正文签名。
+//
+// 参数：
+//   - r：提供原始签名与请求上下文。
+//   - subs：当前仓库的订阅快照。
+//   - kind：GitHub 事件名。
+//   - delivery：GitHub 投递 ID，用于排错。
+//   - payload：通知内容和分支来源。
+//
+// 入队成功时返回 nil，事务失败时返回错误。
 func (h *Handler) enqueueWebhook(r *http.Request, subs []store.Subscription, kind, delivery string, payload hookPayload) error {
 	ctx := r.Context()
 	// 投递号用于查日志；去重键使用已验证的正文签名。
-	id := "webhook:" + kind + ":" + strings.ToLower(r.Header.Get(github.SHA256SignatureHeader))
+	id := webhookDeliveryKeyPrefix + kind + ":" + strings.ToLower(r.Header.Get(github.SHA256SignatureHeader))
 	text := payload.message(ctx, kind)
 	var targets []store.Target
 	for _, sub := range subs {
@@ -173,6 +233,12 @@ func (h *Handler) enqueueWebhook(r *http.Request, subs []store.Subscription, kin
 	return h.store.EnqueueWebhook(ctx, targets, id, delivery, text)
 }
 
+// deliverWebhook 串行投递已入队的 Webhook，不与轮询同时修改投递状态。
+//
+// 参数：
+//   - c：Core 定时任务的取消与调用上下文。
+//
+// 返回读取队列失败或本轮投递及写回错误；没有工作时返回 nil。
 func (h *Handler) deliverWebhook(c *sdk.TaskContext) error {
 	if !h.config.WebhookEnabled {
 		return nil

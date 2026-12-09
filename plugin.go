@@ -6,7 +6,9 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler"
 )
 
-// New 创建独立插件并登记其处理函数与状态。
+// New 创建并注册 GitHub Cards 的命令、通知任务和 HTTP 回调。
+//
+// 返回尚未启动的插件实例；每次调用都建立独立的处理状态。
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 	handler.Register(p)

@@ -1,4 +1,4 @@
-// Package render renders GitHub card URLs and README images.
+// Package render 生成 GitHub 链接预览与 README 分页图片。
 package render
 
 import (
@@ -22,18 +22,22 @@ var noto []byte
 
 var readmeFont = sync.OnceValues(func() (*opentype.Font, error) { return opentype.Parse(noto) })
 
-// Readme 将全文渲染为一组 PNG 页面。
+// Readme 将 README 全文按页面宽度折行，渲染成 PNG 图片。
+//
+// 参数：
+//   - text：要显示的全文；保留换行，将制表符展开为四个空格。
+//
+// 返回：按阅读顺序排列的 PNG 字节切片；字体加载、PNG 编码或字体关闭失败时返回错误。
 func Readme(text string) (out [][]byte, err error) {
 	parsed, err := readmeFont()
 	if err != nil {
 		return nil, err
 	}
-	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: 19, DPI: 72, Hinting: font.HintingFull})
+	face, err := opentype.NewFace(parsed, &opentype.FaceOptions{Size: fontSize, DPI: fontDPI, Hinting: font.HintingFull})
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, face.Close()) }()
-	const width, pad, lineHeight, pageLines = 940, 32, 29, 48
 	var lines []string
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n") {
 		var part strings.Builder

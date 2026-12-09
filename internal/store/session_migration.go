@@ -10,19 +10,16 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
 
-// legacySessionPrefix 保留无法确认目标的旧地址。它不是合法的实例名前缀，不会被 SDK 当成发送地址。
-const legacySessionPrefix = "!legacy:"
-
-// storedSessionKeys 汇总必须一起改写的四张表中的会话键。
-const storedSessionKeys = `SELECT instance,session FROM chat_settings
-UNION SELECT instance,session FROM subscriptions
-UNION SELECT instance,session FROM deliveries
-UNION SELECT instance,session FROM webhook_queue`
-
 var legacySessionEscape = strings.NewReplacer("%", "%25", "#", "%23")
 var legacySessionUnescape = strings.NewReplacer("%25", "%", "%23", "#")
 
-// migrateSessions 在同一事务内改写配置、订阅、去重和待发消息的会话键，不改变各行的内容。
+// migrateSessions 在同一事务中改写四张表的旧会话地址，保留订阅游标、去重键和队列内容。无法判定类型的地址保留待核对。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - tx：SDK 为本次迁移开启的事务，由 SDK 决定提交或回滚。
+//
+// 查询或改写失败时返回错误；遇到主键冲突不会覆盖任一会话。
 func migrateSessions(ctx context.Context, tx *sql.Tx) error {
 	keys, err := legacySessionKeys(ctx, tx)
 	if err != nil {
@@ -53,7 +50,13 @@ type sessionKey struct {
 	session  string
 }
 
-// legacySessionKeys 先读取并关闭游标，避免一边读旧键一边更新同一事务中的表。
+// legacySessionKeys 汇总四张表中不同的实例和旧会话地址。先读完并关闭查询结果，再在同一事务中改写地址。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - tx：SDK 为本次迁移开启的事务，由 SDK 决定提交或回滚。
+//
+// 返回按实例和地址排序的会话键；读取或关闭查询结果失败时返回错误。
 func legacySessionKeys(ctx context.Context, tx *sql.Tx) (keys []sessionKey, err error) {
 	rows, err := tx.QueryContext(ctx, storedSessionKeys+" ORDER BY instance,session")
 	if err != nil {
@@ -70,7 +73,13 @@ func legacySessionKeys(ctx context.Context, tx *sql.Tx) (keys []sessionKey, err 
 	return keys, rows.Err()
 }
 
-// migrateSessionAddress 只转换旧平台地址本身已明确声明类型的会话；不根据数字 ID 猜测私聊、群聊或频道。
+// migrateSessionAddress 将明确声明会话类型的旧地址转换为 SDK 地址，不根据数字 ID 猜测聊天类型。
+//
+// 参数：
+//   - instance：目标地址所属的适配器实例名。
+//   - legacy：迁移前保存的平台地址，可能附带线程标识。
+//
+// 返回新地址及是否能够转换；类型不明确、转义无效或地址不合法时返回空串和 false。
 func migrateSessionAddress(instance, legacy string) (string, bool) {
 	platform, rest, valid := strings.Cut(legacy, ":")
 	chat, thread, hasThread := strings.Cut(rest, "#")

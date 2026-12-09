@@ -21,6 +21,12 @@ import (
 	"github.com/google/go-github/v93/github"
 )
 
+// githubFixture 启动本地 GitHub API 替身并构造 GitHub Cards 插件。
+//
+// 参数：
+//   - t：登记替身和临时 HTTP 重定向的清理。
+//
+// 返回尚未启动的插件实例。
 func githubFixture(t *testing.T) *sdk.Plugin {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +51,10 @@ func githubFixture(t *testing.T) *sdk.Plugin {
 	return New()
 }
 
+// testCommandsAndCards 验证命令绑定、会话隔离及卡片的独立发送。
+//
+// 参数：
+//   - t：运行真实 Core 夹具，并报告可观察行为的差异。
 func testCommandsAndCards(t *testing.T) {
 	p := githubFixture(t)
 	p.Raw().ID("test.raw").Handle(func(*sdk.MessageContext) error { return nil })
@@ -112,7 +122,15 @@ func testCommandsAndCards(t *testing.T) {
 	reply(a, alice, "/ghunsub", "Unsubscribed 1 subscriptions")
 }
 
-// triggerJobSends 同时观察任务回调和平台实际发送：独立的 send.Send 没有事件 trace，归入后台记录。
+// triggerJobSends 触发任务并合并事件内和后台的发送回执。主动发送不继承事件 trace。
+//
+// 参数：
+//   - t：记录任务回调失败。
+//   - h：已启动的 Core 测试夹具。
+//   - p：注册该任务的插件。
+//   - id：已注册的任务 ID。
+//
+// 返回本次任务产生的发送记录。
 func triggerJobSends(t *testing.T, h *plugintest.Harness, p *sdk.Plugin, id string) []plugintest.Sent {
 	t.Helper()
 	result := h.Trigger(p, id)
@@ -124,6 +142,10 @@ func triggerJobSends(t *testing.T, h *plugintest.Harness, p *sdk.Plugin, id stri
 	return append(result.Sends, h.TakeBackgroundSends()...)
 }
 
+// testPollingUsesBaselineAndCursor 验证初次轮询使用游标过滤旧事件，并检查重跑时没有重复通知。
+//
+// 参数：
+//   - t：管理带 SQLite 和模拟 GitHub API 的集成夹具。
 func testPollingUsesBaselineAndCursor(t *testing.T) {
 	p := githubFixture(t)
 	var db *sql.DB
@@ -161,6 +183,10 @@ func testPollingUsesBaselineAndCursor(t *testing.T) {
 	}
 }
 
+// testWebhookSignatureFilterAndDeduplication 通过 HTTP 和任务入口核对签名、筛选与出队后去重。
+//
+// 参数：
+//   - t：管理插件夹具并报告意外的响应状态或投递结果。
 func testWebhookSignatureFilterAndDeduplication(t *testing.T) {
 	p := githubFixture(t)
 	const secret = "test secret"
@@ -191,8 +217,19 @@ func testWebhookSignatureFilterAndDeduplication(t *testing.T) {
 		return response.StatusCode
 	}
 	body := `{"repository":{"full_name":"org/repo"},"action":"opened","issue":{"number":1,"title":"Webhook example"}}`
-	if got := hook("issues", "alternate", body, "wrong key"); got != 401 {
-		t.Fatalf("invalid signature: %d", got)
+	for _, check := range []struct {
+		name, kind, id, body, key string
+		want                      int
+	}{
+		{"invalid signature", "issues", "alternate", body, "wrong key", http.StatusUnauthorized},
+		{"missing delivery", "issues", "", body, secret, http.StatusBadRequest},
+		{"unsupported event", "unsupported-event", "unhandled", body, secret, http.StatusNoContent},
+		{"invalid event JSON", "issues", "malformed", "{", secret, http.StatusBadRequest},
+		{"ping", "ping", "ping", `{"zen":"example"}`, secret, http.StatusNoContent},
+	} {
+		if got := hook(check.kind, check.id, check.body, check.key); got != check.want {
+			t.Fatalf("%s: HTTP %d, want %d", check.name, got, check.want)
+		}
 	}
 	for _, kind := range []string{"issues", "issues", "star"} {
 		if got := hook(kind, "same", body, secret); got != 204 {
@@ -217,6 +254,12 @@ type fixtureTransport struct {
 	base   http.RoundTripper
 }
 
+// RoundTrip 将 GitHub API 请求接到本地替身；其他请求仍交给原 Transport。
+//
+// 参数：
+//   - request：待发送的 HTTP 请求，改路由时不修改原对象。
+//
+// 返回底层 Transport 的响应和错误。
 func (f fixtureTransport) RoundTrip(request *http.Request) (*http.Response, error) {
 	if request.URL.Host != "api.github.com" {
 		return f.base.RoundTrip(request)
@@ -225,6 +268,12 @@ func (f fixtureTransport) RoundTrip(request *http.Request) (*http.Response, erro
 	local.URL.Scheme, local.URL.Host = f.origin.Scheme, f.origin.Host
 	return f.base.RoundTrip(local)
 }
+
+// redirectFixture 暂时替换测试进程的默认 HTTP Transport，并登记还原。
+//
+// 参数：
+//   - t：提供清理回调。
+//   - server：本地替身 HTTP 服务。
 func redirectFixture(t *testing.T, server *httptest.Server) {
 	t.Helper()
 	origin, err := url.Parse(server.URL)
@@ -236,7 +285,10 @@ func redirectFixture(t *testing.T, server *httptest.Server) {
 	t.Cleanup(func() { http.DefaultTransport = previous })
 }
 
-// TestGitHubCards 通过公开 New、真实 Core、SQLite 和公开 HTTP 路由验证卡片、订阅及签名。
+// TestGitHubCards 通过插件入口验证命令与卡片、轮询和签名 Webhook。
+//
+// 参数：
+//   - t：Go 集成测试的入口。
 func TestGitHubCards(t *testing.T) {
 	t.Run("commands and cards", testCommandsAndCards)
 	t.Run("polling", testPollingUsesBaselineAndCursor)

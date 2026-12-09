@@ -20,9 +20,18 @@ type Update struct {
 	Tag      string
 }
 
-// IssuesSince 按创建时间倒序分页。一旦遇到早于游标的议题，后续页也不需要再请求。
+// IssuesSince 分页读取自指定时间起创建的议题和拉取请求。
+// 按创建时间倒序读取；遇到早于起点的记录后停止翻页。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//   - since：轮询起点，单位为 Unix 秒。
+//
+// 返回：包含起点在内的更新；某页请求失败时返回此前已读的更新和错误。
 func (c *Client) IssuesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
-	opts := &gh.IssueListByRepoOptions{State: "all", Sort: "created", Direction: "desc", Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: 100}}
+	opts := &gh.IssueListByRepoOptions{State: "all", Sort: "created", Direction: "desc", Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: updatesPerPage}}
 	var out []Update
 	for {
 		items, resp, err := c.api.Issues.ListByRepo(ctx, owner, repo, opts)
@@ -50,9 +59,19 @@ func (c *Client) IssuesSince(ctx context.Context, owner, repo string, since int6
 	}
 }
 
-// CommitsSince 读取指定分支的提交，branch 为空时由 GitHub 选择默认分支。
+// CommitsSince 分页读取分支上的提交并提取首行标题。
+// 为保留边界上的提交，向 GitHub 查询时起点提前一秒；最终时间窗口由调用方筛选。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//   - branch：分支名；为空时使用仓库的默认分支。
+//   - since：轮询起点，单位为 Unix 秒。
+//
+// 返回：已读的提交；空仓库的 409 响应不算错误，其他分页失败返回已读提交和错误。
 func (c *Client) CommitsSince(ctx context.Context, owner, repo, branch string, since int64) ([]Update, error) {
-	opts := &gh.CommitsListOptions{SHA: branch, Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: 100}}
+	opts := &gh.CommitsListOptions{SHA: branch, Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: updatesPerPage}}
 	var out []Update
 	for {
 		items, resp, err := c.api.Repositories.ListCommits(ctx, owner, repo, opts)
@@ -78,9 +97,18 @@ func (c *Client) CommitsSince(ctx context.Context, owner, repo, branch string, s
 	}
 }
 
-// ReleasesSince 排除草稿并逐页检查发布时间，不能把遇到旧版本当作分页终点。
+// ReleasesSince 分页读取自指定时间起发布的非草稿版本。
+// 按发布时间筛选每一页；遇到较旧版本不代表后续页没有更新。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//   - since：轮询起点，单位为 Unix 秒。
+//
+// 返回：包含起点在内的发布记录；某页请求失败时返回此前已读的记录和错误。
 func (c *Client) ReleasesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
-	opts := &gh.ListOptions{PerPage: 100}
+	opts := &gh.ListOptions{PerPage: updatesPerPage}
 	var out []Update
 	for {
 		items, resp, err := c.api.Repositories.ListReleases(ctx, owner, repo, opts)

@@ -6,7 +6,14 @@ import (
 	"errors"
 )
 
-// Delivered 按目标会话检查事件去重键，同一事件在其他会话的投递不影响结果。
+// Delivered 检查目标会话是否已登记这次通知，其他会话的投递记录不影响结果。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - target：会话所属的适配器实例及会话地址。
+//   - id：同一会话内用于识别这次通知的去重键。
+//
+// 返回是否已登记；查询去重记录失败时返回错误。
 func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, error) {
 	var sent bool
 	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deliveries
@@ -14,7 +21,14 @@ func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, 
 	return sent, err
 }
 
-// RecordDelivery 在调用方确认适配器接收后登记去重键；数据库写入并非外部发送的一部分。
+// RecordDelivery 登记已获适配器确认的通知。写入去重记录和向平台发送并非同一个事务。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - target：会话所属的适配器实例及会话地址。
+//   - id：同一会话内用于识别这次通知的去重键。
+//
+// 写入失败时返回错误，包括重复插入已有去重键。
 func (s *Store) RecordDelivery(ctx context.Context, target Target, id string) error {
 	_, err := s.db.ExecContext(ctx, "INSERT INTO deliveries(instance,session,id) VALUES(?,?,?)", target.Instance, target.Session, id)
 	return err
@@ -26,7 +40,16 @@ type QueuedWebhook struct {
 	ID, Delivery, Text string
 }
 
-// EnqueueWebhook 在一笔事务中登记所有匹配会话。相同目标和去重键再次入队时，只恢复其可投递状态。
+// EnqueueWebhook 在一个事务中为所有匹配的会话登记待投递消息。重复入队仅清除失败标记，不覆盖原正文或投递号。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - targets：订阅匹配的目标会话。
+//   - id：同一会话内用于识别这次通知的去重键。
+//   - delivery：GitHub 提供的投递号，供日志追踪。
+//   - text：入队时已生成的通知正文。
+//
+// 入队或提交失败时返回错误，整批目标不会部分入队。
 func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
 	return s.transaction(ctx, func(tx *sql.Tx) error {
 		for _, target := range targets {
@@ -40,7 +63,12 @@ func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delive
 	})
 }
 
-// PendingWebhooks 按入队顺序读取未失败的记录，跳过无法确认目标的旧地址。
+// PendingWebhooks 按首次入队顺序读取未失败的待投递消息，跳过无法确认目标的旧会话。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//
+// 返回待投递消息；读取或关闭查询结果失败时返回错误。
 func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT instance,session,id,delivery,text FROM webhook_queue WHERE failed=0 AND session NOT LIKE ? ORDER BY rowid`, legacySessionPrefix+"%")
 	if err != nil {
@@ -57,7 +85,14 @@ func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err
 	return items, rows.Err()
 }
 
-// FinishWebhook 移除已投递消息；失败时保留记录，等待同一 Webhook 再次入队。
+// FinishWebhook 投递成功后删除队列记录，失败时保留记录并暂停投递，直至同一事件再次入队。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - item：待更新的队列项，以其中的目标会话和去重键定位。
+//   - failed：投递是否失败。
+//
+// 更新或删除队列项失败时返回错误。
 func (s *Store) FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
 	if failed {
 		_, err := s.db.ExecContext(ctx, "UPDATE webhook_queue SET failed=1 WHERE instance=? AND session=? AND id=?", item.Instance, item.Session, item.ID)

@@ -17,7 +17,12 @@ type Store struct {
 	db *sql.DB
 }
 
-// Open 从当前插件上下文取得已完成迁移的受管连接。
+// Open 取得当前插件实例已完成迁移的受管 SQLite 连接。连接的生命周期由 Core 管理。
+//
+// 参数：
+//   - ctx：SDK 提供的插件上下文，用于定位当前实例的数据库。
+//
+// 返回访问该数据库的 Store；无法取得受管连接时返回错误。
 func Open(ctx context.Context) (*Store, error) {
 	db, err := sqlitedb.Open(ctx)
 	if err != nil {
@@ -31,7 +36,12 @@ type Target struct {
 	Instance, Session string
 }
 
-// HeldSessionCount 按实例和地址去重，统计因无法确认旧地址类型而暂停通知的会话数。
+// HeldSessionCount 统计因旧地址类型无法确认而暂停通知的会话数。按实例和会话地址去重，同一会话跨表只计一次。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//
+// 返回待核对的会话数；查询失败时返回错误。
 func (s *Store) HeldSessionCount(ctx context.Context) (int, error) {
 	var held int
 	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM ("+storedSessionKeys+") WHERE session LIKE ?", legacySessionPrefix+"%").Scan(&held)
@@ -41,6 +51,13 @@ func (s *Store) HeldSessionCount(ctx context.Context) (int, error) {
 	return held, nil
 }
 
+// transaction 在一个事务中执行写入。回调成功后提交；回调失败或 panic 时仍尝试回滚。
+//
+// 参数：
+//   - ctx：控制本次数据库操作的取消与期限。
+//   - run：使用传入事务执行写入的回调；返回错误将阻止提交。
+//
+// 返回开启事务、执行回调或提交的错误；遇到额外的回滚错误时一并返回。
 func (s *Store) transaction(ctx context.Context, run func(*sql.Tx) error) (err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

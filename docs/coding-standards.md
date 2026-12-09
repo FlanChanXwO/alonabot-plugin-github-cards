@@ -142,7 +142,7 @@ Avoid definitional “X is…” and generic “this function/method/used to” 
 // Reserve 是占用预算的函数。      ← 不这样写
 ```
 
-Private names/signatures need no redundant comments; explain preconditions/order/nonobvious tradeoffs when present.
+Private functions in this repository also have doc comments; see the local formatting rules below. Explain preconditions, ordering and nonobvious tradeoffs rather than restating code.
 
 ### Types and fields
 
@@ -211,3 +211,14 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 ## Repository differences
 
 Keep SDK response registration in `internal/handler/router.go`, API access in `internal/github`, configuration loading in `internal/config`, and SQLite in `internal/store`. Use direct parameter binding for single-argument commands. Only use raw text handling when token binding cannot express the command. Keep domain-specific helpers out of handler orchestration. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.
+
+
+### GitHub Cards local rules
+
+These rules take precedence over conflicting shared guidance above:
+
+- **Function docs:** Document every handwritten named function using Go doc. Start with the function's name and what it does. Put preconditions and caveats in the opening section, not under the return description. List inputs separately, then describe results and errors in a final paragraph. Omit sections that do not apply.
+- **Logging and observation:** Do not thread extra parameters through calls just to record something. Use the configured default logger, or wrap the call at its boundary and return the original values and error unchanged. Do not make business state global.
+- **Decisions:** Use an explicit decision table for multiple condition-to-outcome rules in one business decision. Avoid long chains of guards and deep nesting there. Handle sequential I/O, transaction, and cancellation errors where they occur; do not reorder effects to force a table.
+- **Constants:** Keep shared constants in the owning package's `constants.go`, never in one repository-wide container. Keep one-off fixture data near its tests.
+- **Storage:** Put new SQL migration files in a `migrations/` directory beside the store's Go files (`internal/store/migrations/` here). Do not rewrite an applied migration. Prefer GORM models, field updates, and structured conditions for new routine database work using the managed connection. Centralize table names in model `TableName()` methods and column mappings in field tags. Use a condition that explicitly includes zero values when necessary. Keep SQL and schema identifiers out of handlers; reserve SQL for DDL or cases not clearly expressed through the model, with a reason. Replace existing persistence code separately, using real upgrade and regression fixtures.

@@ -19,6 +19,12 @@ type window struct {
 	needed map[string]bool
 }
 
+// poll 在轮询模式下按配置间隔检查 GitHub 更新；Webhook 模式只记录模式，不拉取。
+//
+// 参数：
+//   - c：本轮 Core 定时任务的调用与取消上下文。
+//
+// 返回模式写入或轮询错误；本轮不执行轮询时返回 nil。
 func (h *Handler) poll(c *sdk.TaskContext) error {
 	if !h.polls.TryLock() {
 		return nil
@@ -37,10 +43,17 @@ func (h *Handler) poll(c *sdk.TaskContext) error {
 	if now.Before(h.nextPoll) {
 		return nil
 	}
-	h.nextPoll = now.Add(h.config.PollInterval - time.Second)
+	h.nextPoll = now.Add(h.config.PollInterval - pollingTickAllowance)
 	return h.pollUpdates(c, now.Unix())
 }
 
+// pollUpdates 把待投递的订阅按仓库分组，逐仓库处理并合并错误。
+//
+// 参数：
+//   - ctx：控制 SQLite 查询、API 请求及发送的取消。
+//   - cutoff：本轮包含的最晚事件时间，Unix 秒。
+//
+// 返回读取订阅的错误，或各仓库错误的合并结果。
 func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
 	subs, err := h.store.ForPolling(ctx)
 	if err != nil {
@@ -62,7 +75,14 @@ func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
 	return errors.Join(problems...)
 }
 
-// pollRepo 合并同一仓库的查询，但仅在对应订阅的查询和投递都成功后推进游标。
+// pollRepo 合并同一仓库的查询，仅在对应订阅的查询和投递成功后推进游标。
+//
+// 参数：
+//   - ctx：控制查询和投递的取消。
+//   - group：属于同一仓库的非空订阅列表。
+//   - cutoff：本轮包含的最晚事件时间，Unix 秒。
+//
+// 返回仓库访问错误或该组订阅的合并错误。
 func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
 	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].Repo
@@ -138,7 +158,7 @@ func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cuto
 			if item.At < sub.Since || item.At > cutoff || !sub.Allows(item.Kind) {
 				continue
 			}
-			if err := h.notify(ctx, sub.Target, "poll:"+repo+":"+item.ID, updateText(ctx, repo, item)); err != nil {
+			if err := h.notify(ctx, sub.Target, pollDeliveryKeyPrefix+repo+":"+item.ID, updateText(ctx, repo, item)); err != nil {
 				prior = errors.Join(prior, err)
 			}
 		}
@@ -153,7 +173,14 @@ func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cuto
 	return errors.Join(errs...)
 }
 
-// updateText 在响应层选择语言；事件 ID 和源数据与语言无关。
+// updateText 将仓库更新格式化为当前语言的通知；不改变事件去重键。
+//
+// 参数：
+//   - ctx：提供插件的本地化上下文。
+//   - repo：通知中显示的 owner/repo 名称。
+//   - item：GitHub 返回的更新记录。
+//
+// 返回通知文本；不支持的更新类型返回空串。
 func updateText(ctx context.Context, repo string, item github.Update) string {
 	switch item.Kind {
 	case "issues", "prs":

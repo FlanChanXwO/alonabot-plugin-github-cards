@@ -1,4 +1,4 @@
-// Package github 通过 GitHub REST API 查询公开仓库及其更新。
+// Package github 通过 GitHub REST API 查询仓库及其更新，并提供公开性检查。
 package github
 
 import (
@@ -16,7 +16,12 @@ type Client struct {
 	api *gh.Client
 }
 
-// NewClient 在未提供令牌时使用匿名访问。
+// NewClient 创建用于查询 GitHub REST API 的客户端。
+//
+// 参数：
+//   - token：GitHub 访问令牌；空字符串表示匿名访问。
+//
+// 返回：客户端；初始化失败时返回 nil 和错误。
 func NewClient(token string) (*Client, error) {
 	var options []gh.ClientOptionsFunc
 	if token != "" {
@@ -31,10 +36,23 @@ func NewClient(token string) (*Client, error) {
 
 var repoName = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
 
-// ValidRepoName 检查 owner/repo 的语法，不请求 GitHub。
+// ValidRepoName 检查仓库名是否符合插件接受的 owner/repo 格式。
+// 此检查不会访问 GitHub。
+//
+// 参数：
+//   - name：待检查的完整仓库名。
+//
+// 返回：格式符合时为 true；不代表仓库存在或公开。
 func ValidRepoName(name string) bool { return repoName.MatchString(name) }
 
-// PublicRepo 返回规范化的公开仓库名。即使令牌有私库权限，也不能把私库内容发到聊天中。
+// PublicRepo 向 GitHub 确认仓库是否公开，并取得规范名称。
+// 即使令牌可以访问私有仓库，也不返回其名称。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - name：待验证的 owner/repo。
+//
+// 返回：小写的完整仓库名；名称格式无效、请求失败或仓库私有时返回空字符串和错误。
 func (c *Client) PublicRepo(ctx context.Context, name string) (string, error) {
 	if !ValidRepoName(name) {
 		return "", fmt.Errorf("invalid repository: %q", name)
@@ -50,31 +68,45 @@ func (c *Client) PublicRepo(ctx context.Context, name string) (string, error) {
 	return strings.ToLower(data.GetFullName()), nil
 }
 
-// Issue 读取已经过 PublicRepo 检查的仓库中的议题。
+// Issue 按编号查询指定仓库的议题。
+// 本方法不检查仓库可见性；用于聊天时先调用 [Client.PublicRepo]。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//   - number：仓库内的议题编号。
+//
+// 返回：GitHub 返回的议题；请求失败时原样返回错误。
 func (c *Client) Issue(ctx context.Context, owner, repo string, number int) (*gh.Issue, error) {
 	item, _, err := c.api.Issues.Get(ctx, owner, repo, number)
 	return item, err
 }
 
 // PullRequest 调用 GitHub API 查询指定的拉取请求。
+// 此方法不检查仓库是否公开；如果只允许查询公开仓库，先调用 [Client.PublicRepo]。
 //
-// # 参数
-//
+// 参数：
+//   - ctx：控制请求的取消和超时。
 //   - owner：仓库所属的用户或组织名。
 //   - repo：仓库名，不含 owner。
 //   - number：拉取请求编号，例如 #42 传入 42。
 //
-// # 返回值
-//
-// 成功时返回 *gh.PullRequest，失败时原样返回 API 错误。
-//
-// 本方法不检查仓库是否公开。只允许查询公开仓库时，先调用 [Client.PublicRepo]。
+// 成功时返回 *gh.PullRequest；请求失败时原样返回错误。
 func (c *Client) PullRequest(ctx context.Context, owner, repo string, number int) (*gh.PullRequest, error) {
 	item, _, err := c.api.PullRequests.Get(ctx, owner, repo, number)
 	return item, err
 }
 
-// Readme 取得默认分支的 README，返回解码后的原文。
+// Readme 获取并解码仓库默认分支的 README。
+// 本方法不检查仓库可见性；用于聊天时先调用 [Client.PublicRepo]。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//
+// 返回：README 原文；请求或解码失败时返回错误。
 func (c *Client) Readme(ctx context.Context, owner, repo string) (string, error) {
 	content, _, err := c.api.Repositories.GetReadme(ctx, owner, repo, nil)
 	if err != nil {
@@ -91,7 +123,13 @@ type RateLimit struct {
 	Reset     time.Time
 }
 
-// RateLimits 按 Core、Search、GraphQL 的顺序返回 GitHub 实际提供的配额。
+// RateLimits 查询当前客户端的 GitHub API 配额。
+// 只列出 GitHub 实际提供的类别，顺序为 Core、Search、GraphQL。
+//
+// 参数：
+//   - ctx：控制请求的取消和超时。
+//
+// 返回：各类别的余量、上限和重置时间；请求失败时返回 nil 和错误。
 func (c *Client) RateLimits(ctx context.Context) ([]RateLimit, error) {
 	limits, _, err := c.api.RateLimit.Get(ctx)
 	if err != nil {

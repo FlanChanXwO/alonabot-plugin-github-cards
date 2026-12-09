@@ -17,7 +17,12 @@ type Config struct {
 	PollInterval     time.Duration
 }
 
-// Load 读取 SDK 已按 schema 解析的值，补充跨字段约束和时长换算的边界检查。
+// Load 读取 SDK 配置并校验 Webhook 密钥与轮询间隔。
+//
+// 参数：
+//   - values：SDK 按插件 schema 解析的配置值。
+//
+// 返回：插件配置；启用 Webhook 却缺少密钥、轮询间隔非正或换算时长会溢出时，返回零值和错误。
 func Load(values sdkconfig.Values) (Config, error) {
 	cfg := Config{
 		AutoResolveLinks: values.Bool("auto_resolve_links"),

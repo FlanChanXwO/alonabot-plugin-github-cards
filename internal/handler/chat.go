@@ -5,6 +5,14 @@ import (
 	"strings"
 )
 
+// link 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
+// 输入无效时不修改设置，只回复用法。
+//
+// 参数：
+//   - c：标识要修改的会话，并用于回复命令。
+//   - value：on 表示开启，off 表示关闭，忽略大小写和首尾空白。
+//
+// 成功回复时返回 nil；保存设置或回复失败时返回相应错误。
 func (h *Handler) link(c *sdk.CommandContext, value string) error {
 	state := strings.ToLower(strings.TrimSpace(value))
 	if state != "on" && state != "off" {
@@ -16,6 +24,14 @@ func (h *Handler) link(c *sdk.CommandContext, value string) error {
 	return c.Reply(c.T("github.link_status", "state", state))
 }
 
+// defaultRepo 查询或设置当前会话的默认 GitHub 仓库。
+// 设置前向 GitHub 确认仓库公开，并保存 API 返回的仓库名。
+//
+// 参数：
+//   - c：标识当前会话，并用于查询 GitHub 和回复命令。
+//   - name：要设为默认值的 owner/repo；留空则查询当前设置。
+//
+// 成功回复查询结果、设置结果或 GitHub 错误提示时返回 nil；读写设置或回复失败时返回相应错误。
 func (h *Handler) defaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
