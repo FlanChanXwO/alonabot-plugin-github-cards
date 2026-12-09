@@ -146,7 +146,7 @@ Private functions in this repository also have doc comments; see the local forma
 
 ### Types and fields
 
-Type comments state meaning/invariants. Field comments add hidden units/zero/default/optional/lock/ownership/lifetime meaning only; short explanations may be inline.
+Start a struct comment with the type name and its responsibility in the domain, not “X is a struct” or a field inventory. Leave self-explanatory scalar fields uncommented. Add a single inline comment for a composite field or a field with a vague or absent name; explain its role, units, or ownership where the declaration alone is ambiguous.
 
 ```go
 // StopTiming 规定一次插件停用的时间预算。

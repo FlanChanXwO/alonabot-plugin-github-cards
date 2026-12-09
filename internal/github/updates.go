@@ -10,14 +10,16 @@ import (
 	gh "github.com/google/go-github/v93/github"
 )
 
-// Update 是可投递的仓库事件；ID 沿用历史格式以便跨版本去重，At 是 Unix 秒。
+// Update 提供轮询通知所需的 GitHub 仓库事件信息。
 type Update struct {
-	Kind, ID string
-	At       int64
-	Title    string
-	URL      string
-	Number   int
-	Tag      string
+	Kind string // 决定事件筛选与通知文案。
+	ID   string // 沿用既有格式的投递去重键。
+	At   int64  // 参与轮询比较的事件时间，单位为 Unix 秒。
+
+	Title  string
+	URL    string
+	Number int
+	Tag    string
 }
 
 // IssuesSince 分页读取自指定时间起创建的议题和拉取请求。
