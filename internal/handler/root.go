@@ -29,94 +29,39 @@ const (
 	REGEX = PathType("regex")
 )
 
-// path 将路由类型与对应的 SDK 注册函数放在一起。
+// path 描述一条交互路由的值、类型与响应处理方法。
 type path struct {
-	pathType PathType
-	register func(*sdk.Plugin) // 直接调用对应的 SDK 构建器。
+	value       string
+	pathType    PathType
+	alias       string
+	description string
+	rule        sdk.Rule // 链接匹配后决定是否执行预览。
+	handle      any      // 按路由类型注册的处理方法。
 }
 
 // paths 按顺序声明链接正则和聊天命令。
 var paths = []path{
-	{pathType: REGEX, register: func(p *sdk.Plugin) {
-		p.Regex(githubLinkPattern).Rule(cards.AllowCard).Handle(cards.Card)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghlink").
-			Menu().
-			Description("Turn automatic GitHub cards on or off").
-			Args("state").
-			Optional("state").
-			Handle(chatCommands.Link)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghdefault").
-			Menu().
-			Description("Set or show the default repository").
-			Alias("ghdef").
-			Args("repository").
-			Optional("repository").
-			Handle(chatCommands.DefaultRepo)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghissue").
-			Menu().
-			Description("Look up a GitHub Issue").
-			Alias("ghis").
-			Args("reference", "number").
-			Optional("reference").
-			Optional("number").
-			Handle(repoCommands.Issue)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghpr").
-			Menu().
-			Description("Look up a GitHub pull request").
-			Args("reference", "number").
-			Optional("reference").
-			Optional("number").
-			Handle(repoCommands.Pr)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghreadme").
-			Menu().
-			Description("Read a repository README").
-			Args("repository").
-			Optional("repository").
-			Handle(repoCommands.Readme)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghlimit").
-			Menu().
-			Description("Show GitHub API rate limits").
-			Alias("ghrate").
-			Handle(repoCommands.Limit)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghsub").
-			Menu().
-			Description("Subscribe to GitHub updates").
-			Args("repository", "branch_or_events", "events").
-			Optional("repository").
-			Optional("branch_or_events").
-			Optional("events").
-			Handle(subscriptionCommands.Subscribe)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghunsub").
-			Menu().
-			Description("Unsubscribe from GitHub updates").
-			Args("repository", "branch_or_events", "events").
-			Optional("repository").
-			Optional("branch_or_events").
-			Optional("events").
-			Handle(subscriptionCommands.Unsubscribe)
-	}},
-	{pathType: COMMAND, register: func(p *sdk.Plugin) {
-		p.Command("ghlist").
-			Menu().
-			Description("List GitHub subscriptions").
-			Handle(subscriptionCommands.List)
-	}},
+	{value: githubLinkPattern, pathType: REGEX, rule: cards.AllowCard, handle: cards.Card},
+	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: chatCommands.Link},
+	{value: "ghdefault", pathType: COMMAND, alias: "ghdef", description: "Set or show the default repository", handle: chatCommands.DefaultRepo},
+	{value: "ghissue", pathType: COMMAND, alias: "ghis", description: "Look up a GitHub Issue", handle: repoCommands.Issue},
+	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: repoCommands.Pr},
+	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: repoCommands.Readme},
+	{value: "ghlimit", pathType: COMMAND, alias: "ghrate", description: "Show GitHub API rate limits", handle: repoCommands.Limit},
+	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: subscriptionCommands.Subscribe},
+	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: subscriptionCommands.Unsubscribe},
+	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: subscriptionCommands.List},
+}
+
+// optionalArguments 单独记录 SDK 位置参数规则，顺序与对应处理方法一致。
+var optionalArguments = map[string][]string{
+	"ghlink":    {"state"},
+	"ghdefault": {"repository"},
+	"ghissue":   {"reference", "number"},
+	"ghpr":      {"reference", "number"},
+	"ghreadme":  {"repository"},
+	"ghsub":     {"repository", "branch_or_events", "events"},
+	"ghunsub":   {"repository", "branch_or_events", "events"},
 }
 
 // Register 注册聊天命令和 GitHub 链接预览规则。
@@ -125,6 +70,25 @@ var paths = []path{
 //   - p：承载交互路由的 SDK 插件实例。
 func Register(p *sdk.Plugin) {
 	for _, route := range paths {
-		route.register(p)
+		switch route.pathType {
+		case COMMAND:
+			command := p.Command(route.value).Menu().Description(route.description)
+			if route.alias != "" {
+				command.Alias(route.alias)
+			}
+			if names := optionalArguments[route.value]; len(names) != 0 {
+				command.Args(names...)
+				for _, name := range names {
+					command.Optional(name)
+				}
+			}
+			command.Handle(route.handle)
+		case REGEX:
+			regex := p.Regex(route.value)
+			if route.rule != nil {
+				regex.Rule(route.rule)
+			}
+			regex.Handle(route.handle.(func(*sdk.RegexContext) error))
+		}
 	}
 }

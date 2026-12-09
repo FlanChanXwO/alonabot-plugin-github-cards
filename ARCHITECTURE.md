@@ -7,7 +7,7 @@
 | 包 | 职责 |
 | --- | --- |
 | `internal/handler` | 根目录只有 `root.go`，仅装配聊天命令和链接预览。 |
-| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自实现响应；各处理器的无参 `New()` 获取各自所需的共享依赖；根入口按同一张路由表注册命令与链接正则，`pathType` 标明类型，各项直接调用自己的注册函数。 |
+| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自实现响应；各处理器的无参 `New()` 获取各自所需的共享依赖；根入口遍历同一张路由表，根据 `pathType` 选择命令或正则构建器。 |
 | `internal/handler/card` | SDK 正则匹配的链接预览。 |
 | `internal/notification` | 注册 Webhook 与定时任务，管理轮询和订阅通知投递。 |
 | `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
@@ -15,7 +15,7 @@
 | `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |
 | `internal/subscription`、`internal/render` | 订阅语法与匹配；卡片地址和 README 图片。没有独立运行状态。 |
 
-命令的位置参数直接在对应的注册函数中声明；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
+命令的可省略位置参数单独声明，由命令注册分支统一绑定；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
 
 受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包通过 SDK 的 `gormdb.Open` 取得当前会话复用的 GORM 连接，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
 
