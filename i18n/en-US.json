@@ -1,7 +1,12 @@
 {
+  "metadata": {
+    "description": "GitHub link previews, repository queries, and subscription notifications"
+  },
   "messages": {
     "github.link_usage": "Usage: /ghlink on/off",
     "github.link_status": "GitHub link cards: {state}",
+    "github.link_on": "on",
+    "github.link_off": "off",
     "github.default_none": "No default repository in this conversation",
     "github.default_repo": "Default repository: {repo}",
     "github.request_failed": "GitHub request failed: {error}",

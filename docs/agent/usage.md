@@ -1,5 +1,6 @@
-# 使用 GitHub Cards
+# 用法入口
 
-查看 [README 的命令示例与配置说明](../../README.zh-CN.md)。字段完整定义见[配置 schema](../../plugin_config_schema.json)。
+- [简体中文](../usage.zh-CN.md)：安装、命令、通知和升级。
+- [English](../usage.md): Installation, commands, notifications, and upgrades.
 
-安装、实例许可和会话 Profile 见 [AlonaBot 文档](https://alonabot.github.io/)。
+字段定义以[配置声明](../../plugin_config_schema.json)为准。

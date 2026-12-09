@@ -1,55 +1,52 @@
-# GitHub Cards for AlonaBot
+[English](README.md) · 简体中文
 
-<img src="logo.svg" width="96" height="96" alt="GitHub Cards logo">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
+    <img src="logo.svg" alt="GitHub Cards" width="104" height="104">
+  </picture>
+</p>
 
-[English](README.md)
+<h1 align="center">GitHub Cards for AlonaBot</h1>
 
-在聊天中发送 GitHub 仓库、Issue 或 PR 链接，机器人会发出 GitHub 原生 OpenGraph 卡片。插件也支持查询详情和按会话订阅 GitHub 更新。
+<p align="center">
+  <a href="https://github.com/FlanChanXwO/alonabot-plugin-github-cards/actions/workflows/ci.yml"><img src="https://github.com/FlanChanXwO/alonabot-plugin-github-cards/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="go.mod"><img src="https://img.shields.io/badge/AlonaBot-v0.6.0-22B8CF?style=flat-square" alt="AlonaBot v0.6.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
+</p>
 
-## 安装
+<p align="center">发出 GitHub 链接，直接在聊天里看卡片。<br>查仓库、看详情、订阅更新，无需离开会话。</p>
 
-GitHub Cards 0.2.0 面向 AlonaBot Core 0.6.0（组件协议 2）。已有安装先阅读[升级说明](docs/agent/releasing.md#upgrade-013)，再通过 CLI 安装并确认信任来源：
+<p align="center">
+  <a href="docs/usage.zh-CN.md">使用指南</a> ·
+  <a href="docs/usage.zh-CN.md#notifications">通知配置</a> ·
+  <a href="docs/agent/development.md">源码开发</a> ·
+  <a href="CONTRIBUTING.zh-CN.md">参与贡献</a>
+</p>
 
-```fish
-alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
+## 试一下
+
+在 AlonaBot Core v0.6.0 上[安装 GitHub Cards](docs/usage.zh-CN.md#install)，然后发一条仓库、Issue 或 PR 链接：
+
+```text
+https://github.com/AlonaBot/AlonaBot
 ```
 
-## 使用
+- **看预览**：机器人自动发送 GitHub OpenGraph 卡片。
+- **查详情**：用 `/ghissue`、`/ghpr` 或 `/ghreadme` 查询仓库内容。
+- **收更新**：用 `/ghsub` 订阅；通知可选择轮询或签名 Webhook。
 
-| 命令 | 示例与作用 |
+## 接下来
+
+| 你想做什么 | 从这里开始 |
 | --- | --- |
-| `/ghlink on/off` | 打开或关闭当前会话的链接卡片。 |
-| `/ghissue`、`/ghpr` | `/ghissue owner/repo#123`、`/ghpr owner/repo 123`；有默认仓库或唯一订阅仓库时可只填编号。 |
-| `/ghreadme` | `/ghreadme owner/repo`，优先发送 README 图片，渲染失败时发送全文。 |
-| `/ghlimit` | 查看 GitHub API 限额和重置时间。 |
-| `/ghdefault [owner/repo]` | 设置或查看当前会话的默认仓库；订阅成功时也会更新默认仓库。 |
-| `/ghsub owner/repo [分支] [事件,事件]` | 如 `/ghsub owner/repo main issues,commits`，也可写 `/ghsub owner/repo/main issues,commits`。 |
-| `/ghunsub [owner/repo] [分支] [事件,事件]` | 用订阅时相同的参数取消；省略参数则取消当前会话全部订阅。 |
-| `/ghlist` | 列出当前会话的订阅。 |
-
-`/ghdef`、`/ghis`、`/ghrate` 分别是默认仓库、Issue、限额命令的别名。命令前缀由 AlonaBot 配置。查询和订阅面向公开仓库，避免把插件凭证可见的私有仓库内容带进共享聊天。
-
-## 配置通知
-
-在 WebUI 的插件配置中设置：
-
-- `auto_resolve_links`：默认自动发卡片；会话可以用 `/ghlink` 覆盖。
-- `check_interval`：默认为 30 分钟。轮询窗口内新建的 `issues`、`prs`、`commits` 和已发布的 `releases`；分支筛选用于提交，按提交时间检查。要接收更早创建的提交随后推入分支的通知，请使用 Webhook。订阅从当前时间开始。
-- `github_token`：可选，提升 API 限额。通过插件的 Secret 字段填写。
-- `enable_webhook`、`webhook_secret`：切换至 Webhook 时，先设置 Secret，再启用并重载插件。轮询随之停止；切回时从当前时间继续。仅 Webhook 支持的事件在轮询模式下会标记为需 Webhook。
-
-在 GitHub 仓库的 **Settings → Webhooks** 设定 HTTPS 地址
-`https://<你的 AlonaBot 域名>/plugins/alonabot-plugin-github-cards/github/webhook`，
-Content type 选 `application/json`，填写相同 Secret。按需选择 Issues、Issue comments、Pull requests、Pull request reviews、Pull request review comments/threads、Commit comments、Discussions、Discussion comments、Pushes、Releases、Forks、Stars、Branch or tag creation。订阅筛选名分别为 `issues`、`issue_comment`、`prs`、`pull_request_review`、`pull_request_review_comment`、`pull_request_review_thread`、`commit_comment`、`discussion`、`discussion_comment`、`commits`、`releases`、`fork`、`star`、`create`。分支筛选用于带分支的投递；仓库级事件保持生效。
+| 查命令或配置通知 | [使用指南](docs/usage.zh-CN.md) |
+| 从 v0.1.3 升级 | [升级与回退](docs/usage.zh-CN.md#upgrade-013) |
+| 构建、验证或打包插件 | [源码开发](docs/agent/development.md) · [发行维护](docs/agent/releasing.md) |
+| 了解插件结构 | [架构](ARCHITECTURE.md) · [维护文档索引](docs/agent/index.md) |
 
 ## 来源
 
-移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 AGPL-3.0。README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（Copyright 2014–2021 Adobe，SIL OFL 1.1；见 [字体许可](internal/render/fonts/OFL.txt)）。
-
-## 开发
-
-开发、CI 和发布使用 `go.mod` 锁定的 Go 和 SDK 版本，并构建匹配的 CLI。验证见[开发指南](docs/agent/development.md)，版本标签触发[打包和发布](docs/agent/releasing.md)。
-
-[使用](docs/agent/usage.md) · [开发](docs/agent/development.md) · [架构](ARCHITECTURE.md) · [规范](docs/agent/coding-standards.md) · [贡献](CONTRIBUTING.zh-CN.md)
-
-Logo 使用 [GitHub 官方 favicon](https://github.githubassets.com/favicons/favicon.svg)，默认尺寸调整为 512 × 512。
+- 移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 [AGPL-3.0](LICENSE)。
+- README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（© 2014–2021 Adobe，[SIL Open Font License](internal/render/fonts/OFL.txt)）。
+- 标志使用 [GitHub favicon](https://github.githubassets.com/favicons/favicon.svg)。

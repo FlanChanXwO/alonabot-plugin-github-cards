@@ -1,28 +1,21 @@
-# Contribute to your plugin
+# Contribute to GitHub Cards
 
-[简体中文](CONTRIBUTING.zh-CN.md)
+English · [简体中文](CONTRIBUTING.zh-CN.md)
 
-Follow this plugin's [coding standards](docs/agent/coding-standards.md) and repository workflow. Use the [development guide](docs/agent/development.md) for tools and checks. Larger behavior or data changes start with an Issue describing the use case and proposed result. Explain new dependencies and alternatives, then obtain explicit maintainer approval before adding them.
+## Start a change
 
-## Branches and commits
+Start from the latest `main` in a separate worktree. For larger behavior or data changes, open an issue with the use case and expected result. Explain the need and alternatives before asking the maintainer to approve a new dependency.
 
-Start from the latest `main`, with a focused branch such as `feat/greeting`, `fix/config` or `docs/usage`. Perform Git writes in an independent worktree; keep one coherent change per PR and preserve other contributors' work. Commits, pushes and releases follow the maintainer's explicit authorization.
+See [Development](docs/agent/development.en-US.md) for tools and verification, and [Coding standards](docs/agent/coding-standards.md) for code and test conventions. Use Simplified Chinese commit messages and preserve other contributors' work.
 
-Every commit should contain a complete, reviewable change: keep affected callers, configuration, translations and documentation in sync, run the checks relevant to that change, and omit local records, credentials, runtime data and temporary tests. Use Simplified Chinese commit messages describing the change and necessary reason; a fixed type prefix is optional. Code comments and internal maintenance instructions also use Simplified Chinese. Logs, errors, identifiers and CLI output use English; public guides and changelogs have matching English and Simplified Chinese versions.
+## Send it for review
 
-Follow the [test contribution rules](docs/agent/coding-standards.md#验证与测试提交). The existing `plugin_test.go` drives `New()` through real Core and a test Adapter.
+- Target `main` and keep each PR focused. Use `type/scope: 中文摘要` for the title, such as `fix/config: 修复配置读取`.
+- Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md) with the checks actually run and any compatibility impact. When behavior changes, update usage, translations, and `changelog/<version>/{en-US,zh-CN}.md` in both languages.
+- Verify checks on the current head before merging. Commits, pushes, merges, and [releases](docs/agent/releasing.en-US.md) follow the maintainer's explicit authorization.
 
-## Open a PR
+## Report an issue
 
-1. Target `main`. Use `type/scope: 中文摘要`, for example `fix/config: 修复问候配置读取`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `ci`, `build`, `chore`, `perf`, `revert`. Scope is a lowercase English module name, with optional hyphens.
-2. Fill out the [PR template](.github/PULL_REQUEST_TEMPLATE.md): change and reason, actual commands/platform/results, unrun checks with reasons, compatibility and risk. Link an Issue with `Closes #123` and check only statements supported by the change.
-3. Review the diff for scope and sensitive data. Sync usage, translations and `changelog/<version>/{en-US,zh-CN}.md` when behavior changes.
-4. Wait for checks on the current head and maintainer review. Apply feedback and rerun affected checks. Maintainers review and squash merge; maintainers control versions and releases.
+Include the plugin version, Core version, OS, and steps to reproduce. Redact logs and configuration. Use [private reporting](https://github.com/AlonaBot/AlonaBot/security/advisories/new) for AlonaBot security issues.
 
-CI [Repository](.github/workflows/ci.yml) checks whitespace and paths, allowing public skills while rejecting personal notes and local tools. `Component checks` selects Go, component and offline checks by path. [PR metadata](.github/workflows/pr-metadata.yml) validates non-draft PR titles, sections and checklist; [PR triage](.github/workflows/pr-triage.yml) applies labels from trusted configuration, with no contributor code execution. Derived repository maintainers configure labels, optional assignees and branch protection.
-
-## Reports and license
-
-Bug reports include plugin/SDK versions, OS/architecture, reproduction, expected and actual behavior, and full relevant errors. Remove credentials and real user data. Report vulnerabilities through [private security reporting](https://github.com/AlonaBot/AlonaBot/security/advisories/new); use the [discussion forum](https://github.com/AlonaBot/AlonaBot/discussions) for general questions. Derived repositories should update contact links for their own support channels.
-
-See the [release guide](docs/agent/releasing.md) for maintainer steps. Contributions are provided under the [MIT License](LICENSE); retain third-party notices where required.
+This repository uses [AGPL-3.0](LICENSE). Retain third-party copyright and license notices.

@@ -33,13 +33,19 @@ func New() *Handler {
 // 成功回复时返回 nil；保存设置或回复失败时返回相应错误。
 func (h *Handler) SetAutoPreview(c *sdk.CommandContext, value string) error {
 	state := strings.ToLower(strings.TrimSpace(value))
-	if state != "on" && state != "off" {
+	enabled := state == "on"
+	if !enabled && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, state == "on"); err != nil {
+	if err := h.store.SetAutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, enabled); err != nil {
 		return err
 	}
-	return c.Reply(c.T("github.link_status", "state", state))
+
+	statusKey := "github.link_off"
+	if enabled {
+		statusKey = "github.link_on"
+	}
+	return c.Reply(c.T("github.link_status", "state", c.T(statusKey)))
 }
 
 // DefaultRepository 查询或设置当前会话的默认 GitHub 仓库。

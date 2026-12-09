@@ -2,7 +2,8 @@
   "auto_resolve_links": {
     "type": "bool",
     "default": true,
-    "description": "Automatically send GitHub link cards"
+    "description": "Automatically send GitHub link cards",
+    "hint": "Override this setting for the current conversation with /ghlink on or /ghlink off."
   },
   "github_link_trigger": {
     "type": "list",
@@ -14,7 +15,8 @@
   "check_interval": {
     "type": "int",
     "default": 30,
-    "description": "Polling interval in minutes"
+    "description": "Polling interval in minutes",
+    "hint": "Applies to polling. The minimum interval is one minute."
   },
   "github_token": {
     "type": "string",
@@ -24,11 +26,13 @@
   "enable_webhook": {
     "type": "bool",
     "default": false,
-    "description": "Receive signed GitHub Webhooks instead of polling"
+    "description": "Receive signed GitHub Webhooks instead of polling",
+    "hint": "Set the secret before enabling Webhook mode, then reload the plugin."
   },
   "webhook_secret": {
     "type": "string",
     "secret": true,
-    "description": "Required when Webhook mode is enabled"
+    "description": "Required when Webhook mode is enabled",
+    "hint": "Use the same secret in the GitHub repository's webhook settings."
   }
 }

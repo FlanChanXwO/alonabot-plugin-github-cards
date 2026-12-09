@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | 命令和链接预览 | [路由表](internal/handler/routes.go)、[用法](docs/agent/usage.md) | 核对路由 ID、顺序、别名和参数；验证命中、未命中和关闭预览。 |
 | 包边界、订阅或存储 | [架构](ARCHITECTURE.md)、[术语](CONTEXT.md) | 核对职责与状态归属；改动投递时验证签名、去重和游标，改动迁移时检查旧库升级和新建库。 |
+| 命令描述、配置提示和聊天文案 | [本地化](docs/agent/development.md#localization) | 核对两种语言及声明加载。 |
 | 修改 Go 代码或审查 diff | [编码规范](docs/agent/coding-standards.md) | 对照调用方、注释和行为契约，运行受影响的检查。 |
 | 构建、检查或发行 | [开发指南](docs/agent/development.md)、[发布指南](docs/agent/releasing.md) | 使用 `go.mod` 锁定的版本和同版本 SDK CLI。 |
 
