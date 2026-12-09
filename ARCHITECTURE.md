@@ -6,12 +6,12 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `internal/handler` | 入口层：[routes.go](internal/handler/routes.go) 声明命令和正则路由，[root.go](internal/handler/root.go) 统一向 SDK 注册。 |
-| [handler/settings](internal/handler/settings/chat_settings_commands.go) | 处理聊天目标的预览开关和默认仓库。 |
-| [handler/preview](internal/handler/preview/link_preview.go) | 按匹配规则发送链接预览。 |
-| [handler/query](internal/handler/query/repository_queries.go) | 处理 Issue、PR 和 README 查询；[api_rate_limits.go](internal/handler/query/api_rate_limits.go) 单独处理 API 配额。 |
-| [handler/subscriptions](internal/handler/subscriptions/subscription_commands.go) | 处理订阅、取消订阅和列表命令。 |
-| [internal/reply](internal/reply/github_error.go) | 记录 GitHub 请求错误并发送本地化回复。 |
+| `internal/handler` | 入口层：[routes.go](internal/handler/routes.go) 声明命令和正则路由，[handler.go](internal/handler/handler.go) 统一向 SDK 注册。 |
+| [handler/settings](internal/handler/settings/settings.go) | 处理聊天目标的预览开关和默认仓库。 |
+| [handler/preview](internal/handler/preview/preview.go) | 按匹配规则发送链接预览。 |
+| [handler/query](internal/handler/query/query.go) | 处理 Issue、PR、README 及 API 配额查询。 |
+| [handler/subscriptions](internal/handler/subscriptions/subscriptions.go) | 处理订阅、取消订阅和列表命令。 |
+| [internal/reply](internal/reply/reply.go) | 记录 GitHub 请求错误并发送本地化回复。 |
 | `internal/notification` | 注册签名 Webhook 和定时任务，管理入队、轮询和投递；轮询与 Webhook 投递任务共享一把锁。 |
 | `internal/github` | 持有进程内复用的 API 客户端，负责公开仓库检查、资源查询和分页。 |
 | `internal/config` | 校验 SDK 配置并提供本次启动的只读快照。 |
