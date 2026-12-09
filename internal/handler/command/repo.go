@@ -1,19 +1,17 @@
-package handler
+package command
 
 import (
 	"fmt"
+	"log/slog"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
-	"log/slog"
-	"regexp"
-	"strconv"
-	"strings"
-	"time"
 )
-
-var itemRef = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+)$`)
 
 // reference 从 Issue 或 PR 的引用中解析编号，并向 GitHub 确认目标是公开仓库。
 // 只提供编号时优先使用会话的默认仓库；没有默认值时，只能回退到该会话唯一订阅的仓库。
@@ -23,12 +21,12 @@ var itemRef = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+
 //   - ref：owner/repo#42、owner/repo/42、owner/repo 42 或单独的正整数编号。
 //
 // 成功时返回仓库所有者、仓库名、编号和 nil；引用无效、没有可用仓库、读取存储或 GitHub 查询失败时返回错误。
-func (h *Handler) reference(c *sdk.CommandContext, ref string) (owner, repo string, number int, err error) {
+func (h *Handlers) reference(c *sdk.CommandContext, ref string) (owner, repo string, number int, err error) {
 	var name string
 	if match := itemRef.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.store.ReferenceRepo(c, commandTarget(c))
+		name, err = h.Store.ReferenceRepo(c, commandTarget(c))
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -37,7 +35,7 @@ func (h *Handler) reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if number < 1 || err != nil || name == "" {
 		return "", "", 0, fmt.Errorf("specify owner/repo#number or set a default repository first")
 	}
-	name, err = h.api.PublicRepo(c, name)
+	name, err = h.API.PublicRepo(c, name)
 	owner, repo, _ = strings.Cut(name, "/")
 	return owner, repo, number, err
 }
@@ -63,12 +61,12 @@ func githubFailure(c *sdk.CommandContext, err error) error {
 //   - number：单独传入的 Issue 编号；reference 已包含编号时留空。
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) issue(c *sdk.CommandContext, reference, number string) error {
+func (h *Handlers) issue(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.reference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return githubFailure(c, err)
 	}
-	issue, err := h.api.Issue(c, o, r, n)
+	issue, err := h.API.Issue(c, o, r, n)
 	if err != nil {
 		return githubFailure(c, err)
 	}
@@ -85,12 +83,12 @@ func (h *Handler) issue(c *sdk.CommandContext, reference, number string) error {
 //   - number：单独传入的 PR 编号；reference 已包含编号时留空。
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) pr(c *sdk.CommandContext, reference, number string) error {
+func (h *Handlers) pr(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.reference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return githubFailure(c, err)
 	}
-	pr, err := h.api.PullRequest(c, o, r, n)
+	pr, err := h.API.PullRequest(c, o, r, n)
 	if err != nil {
 		return githubFailure(c, err)
 	}
@@ -110,17 +108,17 @@ func (h *Handler) pr(c *sdk.CommandContext, reference, number string) error {
 //   - repository：包含 owner/repo 的命令参数；只读取首个以 #、空格或制表符分隔的片段。
 //
 // 成功发送内容、用法或 GitHub 错误提示时返回 nil；发送或回复失败时返回相应错误。
-func (h *Handler) readme(c *sdk.CommandContext, repository string) error {
+func (h *Handlers) readme(c *sdk.CommandContext, repository string) error {
 	name := strings.FieldsFunc(repository, func(r rune) bool { return r == '#' || r == ' ' || r == '\t' })
 	if len(name) == 0 {
 		return c.Reply(c.T("github.readme_usage"))
 	}
-	repo, err := h.api.PublicRepo(c, name[0])
+	repo, err := h.API.PublicRepo(c, name[0])
 	if err != nil {
 		return githubFailure(c, err)
 	}
 	o, r, _ := strings.Cut(repo, "/")
-	body, err := h.api.Readme(c, o, r)
+	body, err := h.API.Readme(c, o, r)
 	if err != nil {
 		return githubFailure(c, err)
 	}
@@ -152,8 +150,8 @@ func (h *Handler) readme(c *sdk.CommandContext, repository string) error {
 //   - c：提供 GitHub 请求上下文、当前会话的语言及回复接口。
 //
 // 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) limit(c *sdk.CommandContext) error {
-	limits, err := h.api.RateLimits(c)
+func (h *Handlers) limit(c *sdk.CommandContext) error {
+	limits, err := h.API.RateLimits(c)
 	if err != nil {
 		return githubFailure(c, err)
 	}

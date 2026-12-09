@@ -134,7 +134,7 @@ func readWebhookEvent(w http.ResponseWriter, r *http.Request, body []byte) (webh
 //   - event：已解析且属于公开仓库的事件。
 func (h *Handler) queueWebhookEvent(w http.ResponseWriter, r *http.Request, event webhookEvent) {
 	repo := strings.ToLower(event.payload.Repository.GetFullName())
-	subs, err := h.store.ForRepository(r.Context(), repo)
+	subs, err := h.Store.ForRepository(r.Context(), repo)
 	if err != nil {
 		slog.Error("read GitHub webhook subscriptions", "error", err)
 		http.Error(w, "subscription lookup failed", http.StatusInternalServerError)
@@ -230,7 +230,7 @@ func (h *Handler) enqueueWebhook(r *http.Request, subs []store.Subscription, kin
 			targets = append(targets, sub.Target)
 		}
 	}
-	return h.store.EnqueueWebhook(ctx, targets, id, delivery, text)
+	return h.Store.EnqueueWebhook(ctx, targets, id, delivery, text)
 }
 
 // deliverWebhook 串行投递已入队的 Webhook，不与轮询同时修改投递状态。
@@ -248,12 +248,12 @@ func (h *Handler) deliverWebhook(c *sdk.TaskContext) error {
 	}
 	defer h.polls.Unlock()
 	if !h.modeRecorded {
-		if err := h.store.RecordMode(c, h.config.WebhookEnabled); err != nil {
+		if err := h.Store.RecordMode(c, h.config.WebhookEnabled); err != nil {
 			return err
 		}
 		h.modeRecorded = true
 	}
-	items, err := h.store.PendingWebhooks(c)
+	items, err := h.Store.PendingWebhooks(c)
 	if err != nil {
 		return err
 	}
@@ -263,7 +263,7 @@ func (h *Handler) deliverWebhook(c *sdk.TaskContext) error {
 			break
 		}
 		sendErr := h.notify(c, item.Target, item.ID, item.Text)
-		writeErr := h.store.FinishWebhook(context.WithoutCancel(c), item, sendErr != nil)
+		writeErr := h.Store.FinishWebhook(context.WithoutCancel(c), item, sendErr != nil)
 		if err := errors.Join(sendErr, writeErr); err != nil {
 			problems = append(problems, fmt.Errorf("deliver GitHub webhook %s: %w", item.Delivery, err))
 		}

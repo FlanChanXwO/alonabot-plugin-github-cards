@@ -210,7 +210,7 @@ Commit only **integration tests** and **protocol-number checks**. Other tests st
 
 ## Repository differences
 
-Keep SDK response registration in `internal/handler/router.go`, API access in `internal/github`, configuration loading in `internal/config`, and SQLite in `internal/store`. Use direct parameter binding for single-argument commands. Only use raw text handling when token binding cannot express the command. Keep domain-specific helpers out of handler orchestration. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.
+Keep SDK response registration in `internal/handler/root.go`, API access in `internal/github`, configuration loading in `internal/config`, and SQLite in `internal/store`. Keep command registration and handlers in `internal/handler/command/`. Use direct parameter binding for single-argument commands and SDK regex routes for pattern matches. Use Raw only if the typed builders cannot express the route. Keep domain-specific helpers out of handler orchestration. Do not change route IDs, stored keys, cursor semantics or webhook authentication in a cleanup. Keep already applied SQLite migrations immutable and test an upgrade on a copy. The SQL restriction above applies to Core, not this plugin. Sync shared rules from Core.
 
 
 ### GitHub Cards local rules

@@ -64,7 +64,6 @@ func githubFixture(t *testing.T) *sdk.Plugin {
 //   - t：运行真实 Core 夹具，并报告可观察行为的差异。
 func testCommandsAndCards(t *testing.T) {
 	p := githubFixture(t)
-	p.Raw().ID("test.raw").Handle(func(*sdk.MessageContext) error { return nil })
 	h := plugintest.New(t).Plugin(p).Config(p, `{"check_interval":1}`).Start()
 	alice, bob := plugintest.User{ID: "alice"}, plugintest.User{ID: "bob"}
 	// 刻意给私聊与群聊使用相同的平台 ID，验证 SDK 0.6 会话键区分两者。
@@ -91,9 +90,11 @@ func testCommandsAndCards(t *testing.T) {
 		t.Fatalf("README did not send a PNG: %+v", readme.Sends[0])
 	}
 	reply(a, alice, "/ghlink off", "off")
-	ordinary := h.Text(b, bob, "普通聊天消息")
-	if len(ordinary.Outcomes) != 1 || ordinary.Outcomes[0].RouteID != "test.raw" {
-		t.Fatalf("ordinary message went through the link route: %+v", ordinary.Outcomes)
+	for _, input := range []string{"普通聊天消息", "https://github.com/"} {
+		ordinary := h.Text(b, bob, input)
+		if len(ordinary.Outcomes) != 0 || len(ordinary.Sends) != 0 {
+			t.Fatalf("non-link message went through the link route: %+v", ordinary)
+		}
 	}
 	link := "https://github.com/org/repo/pull/3"
 	if got := h.Text(a, alice, link); len(got.Sends) != 0 {
@@ -115,7 +116,7 @@ func testCommandsAndCards(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("set platform reply policy: %s", res.Status)
 	}
-	sent := h.Text(b, bob, link).Sends
+	sent := h.Text(b, bob, "看这里："+link+" 再看 https://github.com/other/repo.").Sends
 	if len(sent) != 1 || len(sent[0].Chain) != 1 {
 		t.Fatalf("expected one standalone image: %+v", sent)
 	}

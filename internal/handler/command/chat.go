@@ -1,8 +1,9 @@
-package handler
+package command
 
 import (
-	"github.com/AlonaBot/AlonaBot/sdk"
 	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
 )
 
 // link 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
@@ -13,12 +14,12 @@ import (
 //   - value：on 表示开启，off 表示关闭，忽略大小写和首尾空白。
 //
 // 成功回复时返回 nil；保存设置或回复失败时返回相应错误。
-func (h *Handler) link(c *sdk.CommandContext, value string) error {
+func (h *Handlers) link(c *sdk.CommandContext, value string) error {
 	state := strings.ToLower(strings.TrimSpace(value))
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, commandTarget(c), state == "on"); err != nil {
+	if err := h.Store.SetAutoLinks(c, commandTarget(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -32,10 +33,10 @@ func (h *Handler) link(c *sdk.CommandContext, value string) error {
 //   - name：要设为默认值的 owner/repo；留空则查询当前设置。
 //
 // 成功回复查询结果、设置结果或 GitHub 错误提示时返回 nil；读写设置或回复失败时返回相应错误。
-func (h *Handler) defaultRepo(c *sdk.CommandContext, name string) error {
+func (h *Handlers) defaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.store.DefaultRepo(c, commandTarget(c))
+		repo, found, err := h.Store.DefaultRepo(c, commandTarget(c))
 		if err != nil {
 			return err
 		}
@@ -44,11 +45,11 @@ func (h *Handler) defaultRepo(c *sdk.CommandContext, name string) error {
 		}
 		return c.Reply(c.T("github.default_repo", "repo", repo))
 	}
-	name, err := h.api.PublicRepo(c, name)
+	name, err := h.API.PublicRepo(c, name)
 	if err != nil {
 		return githubFailure(c, err)
 	}
-	if err := h.store.SetDefaultRepo(c, commandTarget(c), name); err != nil {
+	if err := h.Store.SetDefaultRepo(c, commandTarget(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))
