@@ -15,7 +15,7 @@
 | `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |
 | `internal/subscription`、`internal/render` | 订阅语法与匹配；卡片地址和 README 图片。没有独立运行状态。 |
 
-命令的匿名注册回调绑定可省略的位置参数；别名由命令注册分支逐个注册；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
+命令直接注册匿名处理函数。可省略的位置参数用回调签名中的默认值标签声明；业务处理方法仍接收单独参数。别名由命令注册分支逐个注册。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
 
 受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包通过 SDK 的 `gormdb.Open` 取得当前会话复用的 GORM 连接，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
 

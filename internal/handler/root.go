@@ -36,38 +36,58 @@ type path struct {
 	alias       []string // 每个元素分别作为一个独立别名。
 	description string
 	rule        sdk.Rule // 链接匹配后决定是否执行预览。
-	handle      any      // 命令的注册回调，或 SDK 正则处理方法。
+	handle      any      // 直接交给 SDK 的命令或正则处理函数。
 }
 
 // paths 按顺序声明链接正则和聊天命令。
 var paths = []path{
 	{value: githubLinkPattern, pathType: REGEX, rule: cards.AllowCard, handle: cards.Card},
-	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: func(command *sdk.CommandBuilder) {
-		command.Args("state").Optional("state").Handle(chatCommands.Link)
+	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: func(c *sdk.CommandContext, args struct {
+		State string `arg:"state" default:""`
+	}) error {
+		return chatCommands.Link(c, args.State)
 	}},
-	{value: "ghdefault", pathType: COMMAND, alias: []string{"ghdef"}, description: "Set or show the default repository", handle: func(command *sdk.CommandBuilder) {
-		command.Args("repository").Optional("repository").Handle(chatCommands.DefaultRepo)
+	{value: "ghdefault", pathType: COMMAND, alias: []string{"ghdef"}, description: "Set or show the default repository", handle: func(c *sdk.CommandContext, args struct {
+		Repository string `arg:"repository" default:""`
+	}) error {
+		return chatCommands.DefaultRepo(c, args.Repository)
 	}},
-	{value: "ghissue", pathType: COMMAND, alias: []string{"ghis"}, description: "Look up a GitHub Issue", handle: func(command *sdk.CommandBuilder) {
-		command.Args("reference", "number").Optional("reference").Optional("number").Handle(repoCommands.Issue)
+	{value: "ghissue", pathType: COMMAND, alias: []string{"ghis"}, description: "Look up a GitHub Issue", handle: func(c *sdk.CommandContext, args struct {
+		Reference string `arg:"reference" default:""`
+		Number    string `arg:"number" default:""`
+	}) error {
+		return repoCommands.Issue(c, args.Reference, args.Number)
 	}},
-	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: func(command *sdk.CommandBuilder) {
-		command.Args("reference", "number").Optional("reference").Optional("number").Handle(repoCommands.Pr)
+	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: func(c *sdk.CommandContext, args struct {
+		Reference string `arg:"reference" default:""`
+		Number    string `arg:"number" default:""`
+	}) error {
+		return repoCommands.Pr(c, args.Reference, args.Number)
 	}},
-	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: func(command *sdk.CommandBuilder) {
-		command.Args("repository").Optional("repository").Handle(repoCommands.Readme)
+	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: func(c *sdk.CommandContext, args struct {
+		Repository string `arg:"repository" default:""`
+	}) error {
+		return repoCommands.Readme(c, args.Repository)
 	}},
-	{value: "ghlimit", pathType: COMMAND, alias: []string{"ghrate"}, description: "Show GitHub API rate limits", handle: func(command *sdk.CommandBuilder) {
-		command.Handle(repoCommands.Limit)
+	{value: "ghlimit", pathType: COMMAND, alias: []string{"ghrate"}, description: "Show GitHub API rate limits", handle: func(c *sdk.CommandContext) error {
+		return repoCommands.Limit(c)
 	}},
-	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: func(command *sdk.CommandBuilder) {
-		command.Args("repository", "branch_or_events", "events").Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscriptionCommands.Subscribe)
+	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: func(c *sdk.CommandContext, args struct {
+		Repository     string `arg:"repository" default:""`
+		BranchOrEvents string `arg:"branch_or_events" default:""`
+		Events         string `arg:"events" default:""`
+	}) error {
+		return subscriptionCommands.Subscribe(c, args.Repository, args.BranchOrEvents, args.Events)
 	}},
-	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: func(command *sdk.CommandBuilder) {
-		command.Args("repository", "branch_or_events", "events").Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscriptionCommands.Unsubscribe)
+	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: func(c *sdk.CommandContext, args struct {
+		Repository     string `arg:"repository" default:""`
+		BranchOrEvents string `arg:"branch_or_events" default:""`
+		Events         string `arg:"events" default:""`
+	}) error {
+		return subscriptionCommands.Unsubscribe(c, args.Repository, args.BranchOrEvents, args.Events)
 	}},
-	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: func(command *sdk.CommandBuilder) {
-		command.Handle(subscriptionCommands.List)
+	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: func(c *sdk.CommandContext) error {
+		return subscriptionCommands.List(c)
 	}},
 }
 
@@ -83,7 +103,7 @@ func Register(p *sdk.Plugin) {
 			for _, alias := range route.alias {
 				command.Alias(alias)
 			}
-			route.handle.(func(*sdk.CommandBuilder))(command)
+			command.Handle(route.handle)
 		case REGEX:
 			regex := p.Regex(route.value)
 			if route.rule != nil {
