@@ -19,7 +19,7 @@ import (
 //   - text：本次要发送的纯文本通知。
 //
 // 通知已记录或本次发送、记账均成功时返回 nil；查询、发送或记账失败时返回相应错误，发送与记账同时失败则合并两者。
-func (h *Handler) notify(ctx context.Context, to store.Target, id, text string) error {
+func (h *dispatcher) notify(ctx context.Context, to store.Target, id, text string) error {
 	sent, err := h.store.Delivered(ctx, to, id)
 	if err != nil || sent {
 		return err

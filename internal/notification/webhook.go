@@ -73,7 +73,7 @@ type hookPayload struct {
 // 参数：
 //   - w：写入 GitHub 可见的 HTTP 状态。
 //   - r：包含 GitHub 事件头、签名及原始请求体。
-func (h *Handler) hook(w http.ResponseWriter, r *http.Request) {
+func (h *dispatcher) hook(w http.ResponseWriter, r *http.Request) {
 	body, allowed := h.signedWebhookBody(w, r)
 	if !allowed {
 		return
@@ -98,7 +98,7 @@ type webhookEvent struct {
 //   - r：提供原始请求体和 SHA-256 签名。
 //
 // 成功时返回校验过的请求体和 true；拒绝时返回 nil 和 false。
-func (h *Handler) signedWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+func (h *dispatcher) signedWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 	if !h.config.WebhookEnabled {
 		http.NotFound(w, r)
 		return nil, false
@@ -165,7 +165,7 @@ func readWebhookEvent(w http.ResponseWriter, r *http.Request, body []byte) (webh
 //   - w：写入入队、忽略或失败的 HTTP 响应。
 //   - r：提供已验证的签名及请求上下文。
 //   - event：已解析且属于公开仓库的事件。
-func (h *Handler) queueWebhookEvent(w http.ResponseWriter, r *http.Request, event webhookEvent) {
+func (h *dispatcher) queueWebhookEvent(w http.ResponseWriter, r *http.Request, event webhookEvent) {
 	repo := strings.ToLower(event.payload.Repository.GetFullName())
 	subs, err := h.store.ForRepository(r.Context(), repo)
 	if err != nil {
@@ -252,7 +252,7 @@ func (p hookPayload) message(ctx context.Context, kind string) string {
 //   - payload：通知内容和分支来源。
 //
 // 入队成功时返回 nil，事务失败时返回错误。
-func (h *Handler) enqueueWebhook(r *http.Request, subs []store.Subscription, kind, delivery string, payload hookPayload) error {
+func (h *dispatcher) enqueueWebhook(r *http.Request, subs []store.Subscription, kind, delivery string, payload hookPayload) error {
 	ctx := r.Context()
 	// 投递号用于查日志；去重键使用已验证的正文签名。
 	id := webhookDeliveryKeyPrefix + kind + ":" + strings.ToLower(r.Header.Get(github.SHA256SignatureHeader))
@@ -272,7 +272,7 @@ func (h *Handler) enqueueWebhook(r *http.Request, subs []store.Subscription, kin
 //   - c：Core 定时任务的取消与调用上下文。
 //
 // 返回读取队列失败或本轮投递及写回错误；没有工作时返回 nil。
-func (h *Handler) deliverWebhook(c *sdk.TaskContext) error {
+func (h *dispatcher) deliverWebhook(c *sdk.TaskContext) error {
 	if !h.config.WebhookEnabled {
 		return nil
 	}

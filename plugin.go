@@ -18,11 +18,10 @@ import (
 // 返回尚未启动的插件实例；每次调用都建立独立的处理状态。
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	notifications := &notification.Handler{}
 	store.RegisterMigrations(p)
-	responses := handler.Register(p)
-	p.OnStart(func(ctx context.Context) error { return start(ctx, p, responses, notifications) })
-	notifications.Register(p)
+	startResponses := handler.Register(p)
+	startNotifications := notification.Register(p)
+	p.OnStart(func(ctx context.Context) error { return start(ctx, p, startResponses, startNotifications) })
 	return p
 }
 
@@ -31,11 +30,11 @@ func New() *sdk.Plugin {
 // 参数：
 //   - ctx：插件启动上下文。
 //   - p：提供本次启动配置的 SDK 插件实例。
-//   - responses：已注册的聊天命令和链接处理器。
-//   - notifications：已注册的后台通知处理器。
+//   - startResponses：为已注册的聊天处理器注入依赖。
+//   - startNotifications：为已注册的后台通知注入依赖。
 //
 // 启动成功时返回 nil；配置、客户端或存储初始化失败时返回对应错误。
-func start(ctx context.Context, p *sdk.Plugin, responses *handler.Handlers, notifications *notification.Handler) error {
+func start(ctx context.Context, p *sdk.Plugin, startResponses, startNotifications func(config.Config, *github.Client, *store.Store)) error {
 	cfg, err := config.Load(p.Config())
 	if err != nil {
 		return err
@@ -55,7 +54,7 @@ func start(ctx context.Context, p *sdk.Plugin, responses *handler.Handlers, noti
 	if held > 0 {
 		slog.Warn("GitHub Cards preserved legacy sessions whose chat type could not be confirmed; notifications for these sessions are paused", "session_count", held)
 	}
-	responses.Start(cfg, api, data)
-	notifications.Start(cfg, api, data)
+	startResponses(cfg, api, data)
+	startNotifications(cfg, api, data)
 	return nil
 }

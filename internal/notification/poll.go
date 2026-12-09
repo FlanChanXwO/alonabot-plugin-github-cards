@@ -25,7 +25,7 @@ type window struct {
 //   - c：本轮 Core 定时任务的调用与取消上下文。
 //
 // 返回模式写入或轮询错误；本轮不执行轮询时返回 nil。
-func (h *Handler) poll(c *sdk.TaskContext) error {
+func (h *dispatcher) poll(c *sdk.TaskContext) error {
 	if !h.polls.TryLock() {
 		return nil
 	}
@@ -54,7 +54,7 @@ func (h *Handler) poll(c *sdk.TaskContext) error {
 //   - cutoff：本轮包含的最晚事件时间，Unix 秒。
 //
 // 返回读取订阅的错误，或各仓库错误的合并结果。
-func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
+func (h *dispatcher) pollUpdates(ctx context.Context, cutoff int64) error {
 	subs, err := h.store.ForPolling(ctx)
 	if err != nil {
 		return err
@@ -83,7 +83,7 @@ func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
 //   - cutoff：本轮包含的最晚事件时间，Unix 秒。
 //
 // 返回仓库访问错误或该组订阅的合并错误。
-func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
+func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
 	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].Repo
 	if _, err := h.api.PublicRepo(ctx, repo); err != nil {
