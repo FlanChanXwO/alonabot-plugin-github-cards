@@ -14,3 +14,7 @@ const storedSessionKeys = `SELECT instance,session FROM chat_settings
 UNION SELECT instance,session FROM subscriptions
 UNION SELECT instance,session FROM deliveries
 UNION SELECT instance,session FROM webhook_queue`
+
+// upsertDefaultRepo 更新默认仓库，保留同一会话的自动卡片开关。
+const upsertDefaultRepo = `INSERT INTO chat_settings(instance,session,repo) VALUES(?,?,?)
+ ON CONFLICT(instance,session) DO UPDATE SET repo=excluded.repo`

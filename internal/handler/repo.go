@@ -28,7 +28,7 @@ func (h *Handler) reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if match := itemRef.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.store.ReferenceRepo(c, target(c))
+		name, err = h.store.ReferenceRepo(c, commandTarget(c))
 		if err != nil {
 			return "", "", 0, err
 		}

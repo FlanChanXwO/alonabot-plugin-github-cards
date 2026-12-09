@@ -32,7 +32,7 @@ func (s *Store) Subscribe(ctx context.Context, target Target, filter subscriptio
 		if err != nil {
 			return err
 		}
-		if err := setDefaultRepo(ctx, tx, target, filter.Repo); err != nil {
+		if _, err := tx.ExecContext(ctx, upsertDefaultRepo, target.Instance, target.Session, filter.Repo); err != nil {
 			return err
 		}
 		changed, err = result.RowsAffected()

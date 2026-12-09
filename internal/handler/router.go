@@ -89,17 +89,12 @@ func (h *Handler) start(ctx context.Context, p *sdk.Plugin) error {
 	return nil
 }
 
-type chatIdentity interface {
-	Instance() string
-	Session() string
-}
-
-// target 从聊天上下文中提取实例与会话标识，组成存储使用的会话键。
+// commandTarget 取出命令所在的适配器实例与会话地址，供存储定位当前会话。
 //
 // 参数：
-//   - c：可提供 Instance 和 Session 的聊天上下文。
+//   - c：当前命令的 SDK 上下文。
 //
-// 返回包含这两个标识的 store.Target。
-func target(c chatIdentity) store.Target {
+// 返回由实例和会话地址组成的存储键。
+func commandTarget(c *sdk.CommandContext) store.Target {
 	return store.Target{Instance: c.Instance(), Session: c.Session()}
 }

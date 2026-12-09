@@ -1,11 +1,13 @@
 package handler
 
 import (
+	"regexp"
+	"strings"
+
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
-	"regexp"
-	"strings"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
 var githubLink = regexp.MustCompile(`https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+(?:/(?:issues|pull)/[0-9]+)?)`)
@@ -23,7 +25,7 @@ func (h *Handler) card(c *sdk.MessageContext, e *message.CreatedPayload) error {
 	if ref == nil {
 		return nil
 	}
-	enabled, err := h.store.AutoLinks(c, target(c), h.config.AutoResolveLinks)
+	enabled, err := h.store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, h.config.AutoResolveLinks)
 	if err != nil || !enabled {
 		return err
 	}

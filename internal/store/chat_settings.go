@@ -65,33 +65,7 @@ func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok
 //
 // 保存默认仓库失败时返回错误。
 func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) error {
-	return setDefaultRepo(ctx, s.db, target, repo)
-}
-
-type execDB interface {
-	// ExecContext 在调用方选定的连接或事务中执行写入，不自行提交事务。
-	//
-	// 参数：
-	//   - ctx：控制写入的取消与期限。
-	//   - query：带占位符的 SQL 写入语句。
-	//   - args：按占位符顺序绑定的参数。
-	//
-	// 返回写入结果；语句执行失败时返回错误。
-	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
-}
-
-// setDefaultRepo 写入会话的默认仓库。订阅事务与单独设置默认仓库共用这条更新语句。
-//
-// 参数：
-//   - ctx：控制本次数据库操作的取消与期限。
-//   - db：执行写入的数据库连接或当前订阅事务。
-//   - target：会话所属的适配器实例及会话地址。
-//   - repo：规范化的 owner/repo 仓库名。
-//
-// 写入失败时返回错误。
-func setDefaultRepo(ctx context.Context, db execDB, target Target, repo string) error {
-	_, err := db.ExecContext(ctx, `INSERT INTO chat_settings(instance,session,repo) VALUES(?,?,?)
- ON CONFLICT(instance,session) DO UPDATE SET repo=excluded.repo`, target.Instance, target.Session, repo)
+	_, err := s.db.ExecContext(ctx, upsertDefaultRepo, target.Instance, target.Session, repo)
 	return err
 }
 

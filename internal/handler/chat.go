@@ -18,7 +18,7 @@ func (h *Handler) link(c *sdk.CommandContext, value string) error {
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, target(c), state == "on"); err != nil {
+	if err := h.store.SetAutoLinks(c, commandTarget(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -35,7 +35,7 @@ func (h *Handler) link(c *sdk.CommandContext, value string) error {
 func (h *Handler) defaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.store.DefaultRepo(c, target(c))
+		repo, found, err := h.store.DefaultRepo(c, commandTarget(c))
 		if err != nil {
 			return err
 		}
@@ -48,7 +48,7 @@ func (h *Handler) defaultRepo(c *sdk.CommandContext, name string) error {
 	if err != nil {
 		return githubFailure(c, err)
 	}
-	if err := h.store.SetDefaultRepo(c, target(c), name); err != nil {
+	if err := h.store.SetDefaultRepo(c, commandTarget(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

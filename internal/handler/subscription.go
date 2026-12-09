@@ -33,7 +33,7 @@ func (h *Handler) subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	if err != nil {
 		return githubFailure(c, err)
 	}
-	created, err := h.store.Subscribe(c, target(c), filter)
+	created, err := h.store.Subscribe(c, commandTarget(c), filter)
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func (h *Handler) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 		}
 		filter = &value
 	}
-	count, err := h.store.Unsubscribe(c, target(c), filter)
+	count, err := h.store.Unsubscribe(c, commandTarget(c), filter)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (h *Handler) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
 func (h *Handler) list(c *sdk.CommandContext) error {
-	subs, err := h.store.ForChat(c, target(c))
+	subs, err := h.store.ForChat(c, commandTarget(c))
 	if err != nil {
 		return err
 	}
