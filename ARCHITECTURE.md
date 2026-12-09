@@ -11,7 +11,7 @@
 | [handler/preview](internal/handler/preview/preview.go) | 按匹配规则发送链接预览。 |
 | [handler/query](internal/handler/query/query.go) | 处理 Issue、PR、README 及 API 配额查询。 |
 | [handler/subscriptions](internal/handler/subscriptions/subscriptions.go) | 处理订阅、取消订阅和列表命令。 |
-| [internal/reply](internal/reply/reply.go) | 记录 GitHub 请求错误并发送本地化回复。 |
+| [internal/errors](internal/errors/errors.go) | 记录 GitHub 请求错误并发送本地化回复。 |
 | `internal/notification` | 注册签名 Webhook 和定时任务，管理入队、轮询和投递；轮询与 Webhook 投递任务共享一把锁。 |
 | `internal/github` | 持有进程内复用的 API 客户端，负责公开仓库检查、资源查询和分页。 |
 | `internal/config` | 校验 SDK 配置并提供本次启动的只读快照。 |

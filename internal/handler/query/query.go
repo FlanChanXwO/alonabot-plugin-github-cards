@@ -12,9 +12,9 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -73,11 +73,11 @@ func (h *Handler) resolveReference(c *sdk.CommandContext, ref string) (owner, re
 func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	issue, err := h.api.Issue(c, o, r, n)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	text := c.T("github.issue", "number", n, "title", issue.GetTitle(), "state", issue.GetState(), "user", issue.GetUser().GetLogin(), "comments", issue.GetComments(), "url", issue.GetHTMLURL(), "body", issue.GetBody())
 	return c.Reply(text, render.Card(fmt.Sprintf("%s/%s/issues/%d", o, r, n)))
@@ -95,11 +95,11 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 func (h *Handler) PullRequest(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	pr, err := h.api.PullRequest(c, o, r, n)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	state := pr.GetState()
 	if pr.GetMerged() {
@@ -124,12 +124,12 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	}
 	repo, err := h.api.PublicRepo(c, name[0])
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	o, r, _ := strings.Cut(repo, "/")
 	body, err := h.api.Readme(c, o, r)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	full := repo + " README\n\n" + body
 	var images message.Chain
@@ -162,7 +162,7 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 func (h *Handler) RateLimits(c *sdk.CommandContext) error {
 	limits, err := h.api.RateLimits(c)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	var lines []string
 	for _, rate := range limits {

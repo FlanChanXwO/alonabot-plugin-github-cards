@@ -9,8 +9,8 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 )
@@ -45,7 +45,7 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	}
 	filter.Repo, err = h.api.PublicRepo(c, filter.Repo)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	created, err := h.store.Subscribe(c, store.Target{Instance: c.Instance(), Session: c.Session()}, filter)
 	if err != nil {

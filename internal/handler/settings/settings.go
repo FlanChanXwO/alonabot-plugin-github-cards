@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -64,7 +64,7 @@ func (h *Handler) DefaultRepository(c *sdk.CommandContext, name string) error {
 	}
 	name, err := h.api.PublicRepo(c, name)
 	if err != nil {
-		return reply.GitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
 	if err := h.store.SetDefaultRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()}, name); err != nil {
 		return err
