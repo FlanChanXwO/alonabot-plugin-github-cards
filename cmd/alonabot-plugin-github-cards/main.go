@@ -8,6 +8,7 @@ import (
 	"os"
 )
 
+// main 构造插件并连接 Core；运行失败时记录错误并以非零状态结束进程。
 func main() {
 	if err := sdk.Run(plugin.New()); err != nil {
 		slog.Error("Plugin process stopped", "error", err)

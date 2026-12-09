@@ -1,0 +1,131 @@
+// Package subscription 处理订阅、取消订阅和列表命令。
+package subscription
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/i18n"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	filters "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
+)
+
+// Handler 处理聊天中的订阅管理命令。
+type Handler struct {
+	api   *github.Client // 查询公开仓库及其资源。
+	store *store.Store   // 访问当前会话的持久数据。
+}
+
+// New 装配 GitHub 订阅管理命令的处理器。
+//
+// 返回新的处理器实例，与其他处理器共用 GitHub 客户端和会话存储。
+func New() *Handler {
+	return &Handler{api: github.Current(), store: store.Current()}
+}
+
+// Subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
+// 仓库经 GitHub 验证后保存，订阅同时将该仓库设为会话默认仓库。
+//
+// 参数：
+//   - c：标识当前会话，并用于查询 GitHub 和回复命令。
+//   - repository：要订阅的 owner/repo，也可写成 owner/repo/branch。
+//   - branchOrEvents：可选分支或逗号分隔的事件列表；单独传入时优先按事件解析。
+//   - events：显式指定分支后可传入的逗号分隔事件列表，留空则省略该参数。
+//
+// 成功回复订阅结果、用法或 GitHub 错误提示时返回 nil；保存订阅或回复失败时返回相应错误。
+func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+	filter, err := filters.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
+	if err != nil {
+		return c.Reply(c.T("github.filter_usage"))
+	}
+	filter.Repo, err = h.api.PublicRepo(c, filter.Repo)
+	if err != nil {
+		return errors.HandleErr(c, err)
+	}
+	created, err := h.store.Subscribe(c, utils.Target(c), filter)
+	if err != nil {
+		return err
+	}
+	if !created {
+		return c.Reply(c.T("github.already_subscribed", "label", filter.Label()))
+	}
+	return c.Reply(c.T("github.subscribed", "label", h.subscriptionLabel(c, filter)))
+}
+
+// Unsubscribe 从当前会话删除与条件完全匹配的订阅，并回复删除条数。
+// 不提供任何订阅条件时，删除该会话的全部订阅。
+//
+// 参数：
+//   - c：标识要取消订阅的会话，并用于回复命令。
+//   - repository：要匹配的 owner/repo，也可写成 owner/repo/branch。
+//   - branchOrEvents：可选分支或逗号分隔的事件列表，与订阅命令的解析规则相同。
+//   - events：显式指定分支后可传入的逗号分隔事件列表。
+//
+// 成功回复删除条数或用法时返回 nil；删除订阅或回复失败时返回相应错误。
+func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+	var filter *filters.Filter
+	if input := strings.TrimSpace(repository + " " + branchOrEvents + " " + events); input != "" {
+		value, err := filters.Parse(input)
+		if err != nil {
+			return c.Reply(c.T("github.filter_usage"))
+		}
+		filter = &value
+	}
+	count, err := h.store.Unsubscribe(c, utils.Target(c), filter)
+	if err != nil {
+		return err
+	}
+	return c.Reply(c.T("github.unsubscribed", "count", count))
+}
+
+// List 列出当前会话的 GitHub 订阅；没有订阅时回复空列表提示。
+//
+// 参数：
+//   - c：标识要查询的会话，并提供当前语言及回复接口。
+//
+// 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
+func (h *Handler) List(c *sdk.CommandContext) error {
+	subs, err := h.store.ForChat(c, utils.Target(c))
+	if err != nil {
+		return err
+	}
+	if len(subs) == 0 {
+		return c.Reply(c.T("github.no_subscriptions"))
+	}
+	var lines []string
+	for _, sub := range subs {
+		lines = append(lines, h.subscriptionLabel(c, sub.Filter))
+	}
+	return c.Reply(c.T("github.subscriptions", "entries", strings.Join(lines, "\n")))
+}
+
+// subscriptionLabel 格式化订阅条件，必要时标注哪些事件只能通过 Webhook 投递。
+// 仅在 Webhook 未开启且订阅显式列出了轮询不支持的事件时追加提示。
+//
+// 参数：
+//   - ctx：用于选择提示文字语言的上下文。
+//   - filter：包含仓库、分支和事件列表的订阅条件。
+//
+// 返回供订阅确认消息或列表显示的标签。
+func (h *Handler) subscriptionLabel(ctx context.Context, filter filters.Filter) string {
+	label := filter.Label()
+	if config.Current().WebhookEnabled || filter.Events == "" {
+		return label
+	}
+	var pending []string
+	for _, event := range strings.Split(filter.Events, ",") {
+		if !slices.Contains([]string{"issues", "prs", "commits", "releases"}, event) {
+			pending = append(pending, event)
+		}
+	}
+	if len(pending) > 0 {
+		label = i18n.T(ctx, "github.webhook_only", "label", label, "events", strings.Join(pending, ","))
+	}
+	return label
+}
