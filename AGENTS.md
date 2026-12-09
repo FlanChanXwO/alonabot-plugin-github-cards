@@ -14,7 +14,7 @@
 
 ## 代码边界
 
-- `internal/handler/root.go` 只装配交互响应。`Register(p *sdk.Plugin)` 不返回值，不负责创建服务或启动定时任务。普通命令按声明表绑定具名处理器的方法；链接用 SDK 正则，不用 Raw 兜底。Webhook 与轮询由 `internal/notification` 管理。
+- `internal/handler/root.go` 只装配交互响应。`Register(p *sdk.Plugin)` 不返回值，不负责创建服务或启动定时任务。普通命令和链接正则放在同一份注册函数列表，保留各自的 SDK 构建器；不用 Raw 兜底，也不为 Menu、按钮等不同路由扩张一个通用结构体。Webhook 与轮询由 `internal/notification` 管理。
 - 客户端、存储和处理器保留有职责的结构体与方法。共享对象由所属包管理，取当前实例用 `Current()`，不为取用对象另建聚合层。数据库连接由 SDK 管理。
 - 常量靠近其职责，不建全仓常量包。业务查询优先用 GORM 的字段和条件；手写 SQL 放在存储包的 `sql/`，迁移放在同级 `migrations/`。已应用迁移的编号和行为不变。
 - 仅在外部输入边界做输入校验；保留错误原因和部分成功的结果。新增依赖先说明必要性并取得批准。

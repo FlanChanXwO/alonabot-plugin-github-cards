@@ -26,45 +26,78 @@ var (
 	subscriptionCommands = subscription.Handler{API: githubClient, Store: dataStore}
 )
 
-// commandSpec 定义一条位置参数命令的注册信息。
-type commandSpec struct {
-	name         string
-	alias        string
-	description  string
-	optionalArgs []string // 按 SDK 绑定顺序列出可省略的位置参数。
-	handle       any      // SDK 在注册时校验回调参数；表内使用具名处理器的方法值。
+// routes 按顺序注册所有交互路由，包括链接正则和聊天命令。
+var routes = []func(*sdk.Plugin){
+	registerLinkPreview,
+	command("ghlink", "Turn automatic GitHub cards on or off", chatCommands.Link, withOptionalArgs("state")),
+	command("ghdefault", "Set or show the default repository", chatCommands.DefaultRepo, withAlias("ghdef"), withOptionalArgs("repository")),
+	command("ghissue", "Look up a GitHub Issue", repoCommands.Issue, withAlias("ghis"), withOptionalArgs("reference", "number")),
+	command("ghpr", "Look up a GitHub pull request", repoCommands.Pr, withOptionalArgs("reference", "number")),
+	command("ghreadme", "Read a repository README", repoCommands.Readme, withOptionalArgs("repository")),
+	command("ghlimit", "Show GitHub API rate limits", repoCommands.Limit, withAlias("ghrate")),
+	command("ghsub", "Subscribe to GitHub updates", subscriptionCommands.Subscribe, withOptionalArgs("repository", "branch_or_events", "events")),
+	command("ghunsub", "Unsubscribe from GitHub updates", subscriptionCommands.Unsubscribe, withOptionalArgs("repository", "branch_or_events", "events")),
+	command("ghlist", "List GitHub subscriptions", subscriptionCommands.List),
 }
 
-// commands 集中声明命令，增加同类命令时只添加一行。
-var commands = []commandSpec{
-	{name: "ghlink", description: "Turn automatic GitHub cards on or off", optionalArgs: []string{"state"}, handle: chatCommands.Link},
-	{name: "ghdefault", alias: "ghdef", description: "Set or show the default repository", optionalArgs: []string{"repository"}, handle: chatCommands.DefaultRepo},
-	{name: "ghissue", alias: "ghis", description: "Look up a GitHub Issue", optionalArgs: []string{"reference", "number"}, handle: repoCommands.Issue},
-	{name: "ghpr", description: "Look up a GitHub pull request", optionalArgs: []string{"reference", "number"}, handle: repoCommands.Pr},
-	{name: "ghreadme", description: "Read a repository README", optionalArgs: []string{"repository"}, handle: repoCommands.Readme},
-	{name: "ghlimit", alias: "ghrate", description: "Show GitHub API rate limits", handle: repoCommands.Limit},
-	{name: "ghsub", description: "Subscribe to GitHub updates", optionalArgs: []string{"repository", "branch_or_events", "events"}, handle: subscriptionCommands.Subscribe},
-	{name: "ghunsub", description: "Unsubscribe from GitHub updates", optionalArgs: []string{"repository", "branch_or_events", "events"}, handle: subscriptionCommands.Unsubscribe},
-	{name: "ghlist", description: "List GitHub subscriptions", handle: subscriptionCommands.List},
-}
-
-// Register 注册聊天命令和 GitHub 链接预览规则。
+// Register 注册各交互路由，不创建处理器。
 //
 // 参数：
-//   - p：承载交互路由的 SDK 插件实例。
+//   - p：承载这些路由的 SDK 插件实例。
 func Register(p *sdk.Plugin) {
+	for _, register := range routes {
+		register(p)
+	}
+}
+
+// registerLinkPreview 注册 GitHub 链接正则及其会话开关规则。
+//
+// 参数：
+//   - p：承载链接匹配器的 SDK 插件实例。
+func registerLinkPreview(p *sdk.Plugin) {
 	p.Regex(githubLinkPattern).ID(linkRouteID).Rule(cards.AllowCard).Handle(cards.Card)
-	for _, spec := range commands {
-		command := p.Command(spec.name).Description(spec.description)
-		if spec.alias != "" {
-			command.Alias(spec.alias)
+}
+
+// command 组装普通命令的注册步骤。SDK 校验处理器签名。
+//
+// 参数：
+//   - name：命令名。
+//   - description：帮助列表中的说明。
+//   - handler：处理命令的对象方法。
+//   - options：按顺序应用到 SDK 构建器的选项。
+//
+// 返回绑定指定命令的注册函数。
+func command(name, description string, handler any, options ...func(*sdk.CommandBuilder)) func(*sdk.Plugin) {
+	return func(p *sdk.Plugin) {
+		builder := p.Command(name).Description(description)
+		for _, apply := range options {
+			apply(builder)
 		}
-		if len(spec.optionalArgs) != 0 {
-			command.Args(spec.optionalArgs...)
-			for _, name := range spec.optionalArgs {
-				command.Optional(name)
-			}
+		builder.Handle(handler)
+	}
+}
+
+// withAlias 为命令设置别名。
+//
+// 参数：
+//   - name：与主命令等效的别名。
+//
+// 返回应用别名的构建器选项。
+func withAlias(name string) func(*sdk.CommandBuilder) {
+	return func(builder *sdk.CommandBuilder) { builder.Alias(name) }
+}
+
+// withOptionalArgs 按声明顺序绑定可省略的位置参数。
+//
+// 参数：
+//   - names：传给处理器的参数名，顺序与方法参数一致。
+//
+// 返回声明这些可选参数的构建器选项。
+func withOptionalArgs(names ...string) func(*sdk.CommandBuilder) {
+	return func(builder *sdk.CommandBuilder) {
+		builder.Args(names...)
+		for _, name := range names {
+			builder.Optional(name)
 		}
-		command.Handle(spec.handle)
 	}
 }

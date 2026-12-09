@@ -7,7 +7,7 @@
 | 包 | 职责 |
 | --- | --- |
 | `internal/handler` | 根目录只有 `root.go`，仅装配聊天命令和链接预览。 |
-| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自实现响应；路由和位置参数统一由根入口的命令表声明。 |
+| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自实现响应；根入口的注册函数列表统一装配命令与链接正则，各自使用相应的 SDK 构建器。 |
 | `internal/handler/card` | SDK 正则匹配的链接预览。 |
 | `internal/notification` | 注册 Webhook 与定时任务，管理轮询和订阅通知投递。 |
 | `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
