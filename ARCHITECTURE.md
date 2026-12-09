@@ -1,22 +1,23 @@
-# GitHub Cards 架构 / Architecture
+# GitHub Cards 架构
 
-本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。
+根包 `New()` 声明受管数据库迁移，分别注册聊天交互和后台通知。注册只绑定响应；启动时验证配置和数据库、初始化进程级 GitHub 客户端、发布启动配置并重置通知调度。同一进程只允许一个插件实例处于活动状态。
 
-进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边的 `Register` 都只接收 SDK 插件对象。注册阶段只绑定已有响应对象的方法；`github.Client` 封装进程内共享的 GitHub 客户端并在 `OnStart` 初始化，`store.Store` 封装读写并复用 SDK 为当前会话缓存的 GORM 连接。插件以独立进程运行；如以内嵌方式启动，同进程不允许另一实例同时覆盖共享客户端或配置。
+## 职责与依赖
 
 | 包 | 职责 |
 | --- | --- |
-| `internal/handler` | 根目录只有 `root.go`，仅装配聊天命令和链接预览。 |
-| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自实现响应；各处理器的无参 `New()` 获取各自所需的共享依赖；根入口遍历同一张路由表，根据 `pathType` 选择命令或正则构建器。 |
-| `internal/handler/card` | SDK 正则匹配的链接预览。 |
-| `internal/notification` | 注册 Webhook 与定时任务，管理轮询和订阅通知投递。 |
-| `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
-| `internal/config` | 读取 SDK 配置并检查插件启用所需的条件。 |
-| `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |
-| `internal/subscription`、`internal/render` | 订阅语法与匹配；卡片地址和 README 图片。没有独立运行状态。 |
+| `internal/handler` | [root.go](internal/handler/root.go) 向 SDK 注册 [routes.go](internal/handler/routes.go) 的命令和正则路由；[settings.go](internal/handler/settings.go)、[preview.go](internal/handler/preview.go)、[queries.go](internal/handler/queries.go)、[subscriptions.go](internal/handler/subscriptions.go) 分别处理会话设置、链接预览、GitHub 查询和订阅命令。 |
+| `internal/notification` | 注册签名 Webhook 和定时任务，管理入队、轮询和投递；轮询与 Webhook 投递任务共享一把锁。 |
+| `internal/github` | 持有进程内复用的 API 客户端，负责公开仓库检查、资源查询和分页。 |
+| `internal/config` | 校验 SDK 配置并提供本次启动的只读快照。 |
+| `internal/store` | 负责会话设置、订阅、游标、投递去重、待发队列和迁移。通过 SDK 获取当前 SDK 会话的 GORM 连接，连接生命周期由 SDK 管理。 |
+| `internal/subscription` | 定义订阅条件的语法和匹配规则，由订阅命令与通知流程共同使用。 |
+| `internal/render` | 构造卡片图片地址，将 README 渲染成分页图片。 |
 
-命令直接注册匿名处理函数。可省略的位置参数用回调签名中的默认值标签声明；业务处理方法仍接收单独参数。别名由命令注册分支逐个注册。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
+交互处理器在各自的构造函数中取得所需的 GitHub 客户端与存储访问对象。命令的可选位置参数由 SDK 回调标签声明。链接预览先由 SDK 正则匹配，再检查触发词与当前聊天目标的开关。匹配且通过规则时，Core 将消息标记为已匹配命令；关闭或触发词不匹配时，消息保持原标记。
 
-受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包通过 SDK 的 `gormdb.Open` 取得当前会话复用的 GORM 连接，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
+## 持久状态
 
-公开入口测试驱动真实 Core 与受管存储；外部服务使用本地 HTTP／Adapter 替身。编译检查依赖，审查检查职责与许可。
+受管 SQLite 保存 `chat_settings`、`subscriptions`、`deliveries`、`webhook_queue` 和 `notification_mode`。v1 创建表；v2 只更新会话键。会话设置和订阅按适配器实例及聊天目标区分；类型无法确认的旧目标保留且暂停投递，处理方式见[升级指南](docs/agent/releasing.md#upgrade-013)。
+
+领域词汇见[术语表](CONTEXT.md)，命令和配置见[用法](docs/agent/usage.md)。

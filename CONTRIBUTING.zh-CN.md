@@ -2,7 +2,7 @@
 
 [English](CONTRIBUTING.md)
 
-遵循同步自 Core 的[编码规范](docs/coding-standards.zh-CN.md)和本仓流程。工具与检查见[开发指南](docs/development.zh-CN.md)。较大的行为或数据改动先开 Issue 说明使用场景和预期结果。添加依赖前说明必要性和替代方案，取得维护者明确批准后再添加。
+遵循本插件的[编码规范](docs/agent/coding-standards.md)和仓库流程。工具与检查见[开发指南](docs/agent/development.md)。较大的行为或数据改动先开 Issue 说明使用场景和预期结果。添加依赖前说明必要性和替代方案，取得维护者明确批准后再添加。
 
 ## 分支与提交
 
@@ -10,7 +10,7 @@
 
 每个 commit 应包含完整、可审阅的修改：同步受影响调用者、配置、翻译和文档，运行与修改相关的检查，排除个人记录、凭据、运行数据和临时测试。commit message 使用简体中文，说明改动及必要原因，类型前缀按需使用。代码注释和内部维护说明同样使用简体中文。日志、错误、标识符、CLI 输出使用英文；公开指南和 changelog 提供对应的中英版本。
 
-只提交通过真实入口的集成测试。现有 `plugin_test.go` 经 `New()` 驱动真实 Core 与测试 Adapter。单元、边界与临时测试放已忽略的 `*_local_test.go`，一次性脚本放已忽略的 `tmp/test/`。每个 PR 默认新增一个主路径集成测试；需要多个时说明理由，并记录新增的提交测试行数。
+测试按[测试提交规则](docs/agent/coding-standards.md#验证与测试提交)组织。现有 `plugin_test.go` 经 `New()` 驱动真实 Core 与测试 Adapter。
 
 ## 提交 PR
 
@@ -25,4 +25,4 @@ CI [Repository](.github/workflows/ci.yml) 检查空白和路径，允许公共�
 
 Bug 报告附插件/SDK 版本、系统/架构、复现步骤、预期与实际行为及完整相关报错，并移除凭据和真实用户数据。漏洞通过[私密安全报告](https://github.com/AlonaBot/AlonaBot/security/advisories/new)提交；通用求助前往[讨论区](https://github.com/AlonaBot/AlonaBot/discussions)。派生仓库应按自身支持渠道更新联系链接。
 
-统一编码规则先在 Core 修改，仓库专用依赖与已批准例外写入编码规范文末。维护者流程见[发布指南](docs/releasing.zh-CN.md)。贡献采用 [MIT License](LICENSE)，按要求保留第三方版权声明。
+维护者流程见[发布指南](docs/agent/releasing.md)。贡献采用 [MIT License](LICENSE)，按要求保留第三方版权声明。

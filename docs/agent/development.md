@@ -11,7 +11,7 @@ env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 alonabot run . --data-dir ./data
 ```
 
-已有检出执行 git submodule update --init --recursive。共享技能由 .shared/plugin-template 固定模板提交，.agents/skills 通过相对软链接引用。更新时审阅并提交子模块引用；CI 自动初始化。
+已有检出执行 `git submodule update --init --recursive`。共享技能由 `.shared/plugin-template` 固定模板提交，`.agents/skills` 通过相对软链接引用。更新时审阅并提交子模块引用；CI 自动初始化。主动升级 SDK 时可用 `@latest`，将解析出的版本记录到 `go.mod`；日常构建、CI 与打包使用记录的版本。
 
 ```fish
 go build ./...
