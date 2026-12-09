@@ -5,9 +5,10 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/shared"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // Handler 处理当前会话的卡片开关和默认仓库命令。
@@ -29,7 +30,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.Store.SetAutoLinks(c, shared.Target(c), state == "on"); err != nil {
+	if err := h.Store.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -46,7 +47,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.Store.DefaultRepo(c, shared.Target(c))
+		repo, found, err := h.Store.DefaultRepo(c, utils.Target(c))
 		if err != nil {
 			return err
 		}
@@ -57,9 +58,9 @@ func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 	}
 	name, err := h.API.PublicRepo(c, name)
 	if err != nil {
-		return shared.ReplyGitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
-	if err := h.Store.SetDefaultRepo(c, shared.Target(c), name); err != nil {
+	if err := h.Store.SetDefaultRepo(c, utils.Target(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

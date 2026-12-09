@@ -8,10 +8,11 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/shared"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 	filters "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // Handler 处理订阅、取消订阅和列表命令。
@@ -21,7 +22,7 @@ type Handler struct {
 	WebhookEnabled bool
 }
 
-// subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
+// Subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
 // 仓库经 GitHub 验证后保存，订阅同时将该仓库设为会话默认仓库。
 //
 // 参数：
@@ -31,16 +32,16 @@ type Handler struct {
 //   - events：显式指定分支后可传入的逗号分隔事件列表，留空则省略该参数。
 //
 // 成功回复订阅结果、用法或 GitHub 错误提示时返回 nil；保存订阅或回复失败时返回相应错误。
-func (h *Handler) subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
 	filter, err := filters.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
 	if err != nil {
 		return c.Reply(c.T("github.filter_usage"))
 	}
 	filter.Repo, err = h.API.PublicRepo(c, filter.Repo)
 	if err != nil {
-		return shared.ReplyGitHubError(c, err)
+		return errors.HandleErr(c, err)
 	}
-	created, err := h.Store.Subscribe(c, shared.Target(c), filter)
+	created, err := h.Store.Subscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -50,7 +51,7 @@ func (h *Handler) subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	return c.Reply(c.T("github.subscribed", "label", h.subscriptionLabel(c, filter)))
 }
 
-// unsubscribe 从当前会话删除与条件完全匹配的订阅，并回复删除条数。
+// Unsubscribe 从当前会话删除与条件完全匹配的订阅，并回复删除条数。
 // 不提供任何订阅条件时，删除该会话的全部订阅。
 //
 // 参数：
@@ -60,7 +61,7 @@ func (h *Handler) subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 //   - events：显式指定分支后可传入的逗号分隔事件列表。
 //
 // 成功回复删除条数或用法时返回 nil；删除订阅或回复失败时返回相应错误。
-func (h *Handler) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
 	var filter *filters.Filter
 	if input := strings.TrimSpace(repository + " " + branchOrEvents + " " + events); input != "" {
 		value, err := filters.Parse(input)
@@ -69,21 +70,21 @@ func (h *Handler) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 		}
 		filter = &value
 	}
-	count, err := h.Store.Unsubscribe(c, shared.Target(c), filter)
+	count, err := h.Store.Unsubscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.unsubscribed", "count", count))
 }
 
-// list 列出当前会话的 GitHub 订阅；没有订阅时回复空列表提示。
+// List 列出当前会话的 GitHub 订阅；没有订阅时回复空列表提示。
 //
 // 参数：
 //   - c：标识要查询的会话，并提供当前语言及回复接口。
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
-func (h *Handler) list(c *sdk.CommandContext) error {
-	subs, err := h.Store.ForChat(c, shared.Target(c))
+func (h *Handler) List(c *sdk.CommandContext) error {
+	subs, err := h.Store.ForChat(c, utils.Target(c))
 	if err != nil {
 		return err
 	}

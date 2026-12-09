@@ -16,6 +16,7 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // itemRef 匹配同时带仓库名和编号的命令参数。
@@ -40,7 +41,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if match := itemRef.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.Store.ReferenceRepo(c, shared.Target(c))
+		name, err = h.Store.ReferenceRepo(c, utils.Target(c))
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -64,7 +65,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
 func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
-	o, r, n, err := h.reference(c, strings.TrimSpace(reference+" "+number))
+	o, r, n, err := h.Reference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -86,7 +87,7 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
 func (h *Handler) Pr(c *sdk.CommandContext, reference, number string) error {
-	o, r, n, err := h.reference(c, strings.TrimSpace(reference+" "+number))
+	o, r, n, err := h.Reference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -145,14 +146,14 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	return err
 }
 
-// limit 查询 GitHub API 的配额，逐项回复剩余次数、总限额和 UTC 重置时间。
+// Limit 查询 GitHub API 的配额，逐项回复剩余次数、总限额和 UTC 重置时间。
 // 查询失败时改为回复错误提示。
 //
 // 参数：
 //   - c：提供 GitHub 请求上下文、当前会话的语言及回复接口。
 //
 // 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) limit(c *sdk.CommandContext) error {
+func (h *Handler) Limit(c *sdk.CommandContext) error {
 	limits, err := h.API.RateLimits(c)
 	if err != nil {
 		return errors.HandleErr(c, err)

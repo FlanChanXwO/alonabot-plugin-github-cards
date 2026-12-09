@@ -18,11 +18,10 @@ import (
 // 返回尚未启动的插件实例；每次调用都建立独立的处理状态。
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
-	responses := &handler.Handlers{}
 	notifications := &notification.Handler{}
 	store.RegisterMigrations(p)
+	responses := handler.Register(p)
 	p.OnStart(func(ctx context.Context) error { return start(ctx, p, responses, notifications) })
-	responses.Register(p)
 	notifications.Register(p)
 	return p
 }
