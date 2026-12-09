@@ -19,13 +19,14 @@ type Store struct {
 	session gorm.Session // 共享的只读选项；每次调用只替换上下文。
 }
 
-var shared = Store{session: gorm.Session{
+// defaultStore 保存读写受管数据库时复用的 GORM 会话选项。
+var defaultStore = Store{session: gorm.Session{
 	SkipDefaultTransaction: true,
 	Logger:                 logger.Default.LogMode(logger.Silent),
 }}
 
 // Current 返回用于访问当前 SDK 会话数据库的存储对象。
-func Current() *Store { return &shared }
+func Current() *Store { return &defaultStore }
 
 // database 获取当前 SDK 会话复用的 GORM 连接，并绑定调用上下文。
 //

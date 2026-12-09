@@ -2,7 +2,7 @@
 
 [简体中文](CONTRIBUTING.zh-CN.md)
 
-Follow the [coding standards](docs/coding-standards.md), synced from Core, and this repository's workflow. Use the [development guide](docs/development.md) for tools and checks. Larger behavior or data changes start with an Issue describing the use case and proposed result. Explain new dependencies and alternatives, then obtain explicit maintainer approval before adding them.
+Follow this plugin's [coding standards](docs/agent/coding-standards.md) and repository workflow. Use the [development guide](docs/agent/development.md) for tools and checks. Larger behavior or data changes start with an Issue describing the use case and proposed result. Explain new dependencies and alternatives, then obtain explicit maintainer approval before adding them.
 
 ## Branches and commits
 
@@ -10,7 +10,7 @@ Start from the latest `main`, with a focused branch such as `feat/greeting`, `fi
 
 Every commit should contain a complete, reviewable change: keep affected callers, configuration, translations and documentation in sync, run the checks relevant to that change, and omit local records, credentials, runtime data and temporary tests. Use Simplified Chinese commit messages describing the change and necessary reason; a fixed type prefix is optional. Code comments and internal maintenance instructions also use Simplified Chinese. Logs, errors, identifiers and CLI output use English; public guides and changelogs have matching English and Simplified Chinese versions.
 
-Commit only integration tests through real entry points. The existing `plugin_test.go` drives `New()` through real Core and a test Adapter. Local unit, boundary and temporary tests use ignored `*_local_test.go`; one-off scripts use ignored `tmp/test/`. A PR normally adds one main-path integration test; explain any additional tests and record the number of committed test lines added.
+Follow the [test contribution rules](docs/agent/coding-standards.md#验证与测试提交). The existing `plugin_test.go` drives `New()` through real Core and a test Adapter.
 
 ## Open a PR
 
@@ -25,4 +25,4 @@ CI [Repository](.github/workflows/ci.yml) checks whitespace and paths, allowing 
 
 Bug reports include plugin/SDK versions, OS/architecture, reproduction, expected and actual behavior, and full relevant errors. Remove credentials and real user data. Report vulnerabilities through [private security reporting](https://github.com/AlonaBot/AlonaBot/security/advisories/new); use the [discussion forum](https://github.com/AlonaBot/AlonaBot/discussions) for general questions. Derived repositories should update contact links for their own support channels.
 
-Shared coding rules change in Core first; repository-specific dependencies and approved exceptions go in the standards' final section. See [releasing](docs/releasing.md) for maintainer steps. Contributions are provided under the [MIT License](LICENSE); retain third-party notices where required.
+See the [release guide](docs/agent/releasing.md) for maintainer steps. Contributions are provided under the [MIT License](LICENSE); retain third-party notices where required.

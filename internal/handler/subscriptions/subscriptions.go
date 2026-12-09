@@ -1,5 +1,5 @@
-// Package subscription 处理订阅、取消订阅和列表命令。
-package subscription
+// Package subscriptions 处理订阅、取消订阅和列表命令。
+package subscriptions
 
 import (
 	"context"
@@ -12,8 +12,7 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
-	filters "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 )
 
 // Handler 处理聊天中的订阅管理命令。
@@ -40,7 +39,7 @@ func New() *Handler {
 //
 // 成功回复订阅结果、用法或 GitHub 错误提示时返回 nil；保存订阅或回复失败时返回相应错误。
 func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
-	filter, err := filters.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
+	filter, err := subscription.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
 	if err != nil {
 		return c.Reply(c.T("github.filter_usage"))
 	}
@@ -48,7 +47,7 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	created, err := h.store.Subscribe(c, utils.Target(c), filter)
+	created, err := h.store.Subscribe(c, store.Target{Instance: c.Instance(), Session: c.Session()}, filter)
 	if err != nil {
 		return err
 	}
@@ -69,29 +68,29 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 //
 // 成功回复删除条数或用法时返回 nil；删除订阅或回复失败时返回相应错误。
 func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
-	var filter *filters.Filter
+	var filter *subscription.Filter
 	if input := strings.TrimSpace(repository + " " + branchOrEvents + " " + events); input != "" {
-		value, err := filters.Parse(input)
+		value, err := subscription.Parse(input)
 		if err != nil {
 			return c.Reply(c.T("github.filter_usage"))
 		}
 		filter = &value
 	}
-	count, err := h.store.Unsubscribe(c, utils.Target(c), filter)
+	count, err := h.store.Unsubscribe(c, store.Target{Instance: c.Instance(), Session: c.Session()}, filter)
 	if err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.unsubscribed", "count", count))
 }
 
-// List 列出当前会话的 GitHub 订阅；没有订阅时回复空列表提示。
+// ListSubscriptions 列出当前会话的 GitHub 订阅；没有订阅时回复空列表提示。
 //
 // 参数：
 //   - c：标识要查询的会话，并提供当前语言及回复接口。
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
-func (h *Handler) List(c *sdk.CommandContext) error {
-	subs, err := h.store.ForChat(c, utils.Target(c))
+func (h *Handler) ListSubscriptions(c *sdk.CommandContext) error {
+	subs, err := h.store.ForChat(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 	if err != nil {
 		return err
 	}
@@ -113,7 +112,7 @@ func (h *Handler) List(c *sdk.CommandContext) error {
 //   - filter：包含仓库、分支和事件列表的订阅条件。
 //
 // 返回供订阅确认消息或列表显示的标签。
-func (h *Handler) subscriptionLabel(ctx context.Context, filter filters.Filter) string {
+func (h *Handler) subscriptionLabel(ctx context.Context, filter subscription.Filter) string {
 	label := filter.Label()
 	if config.Current().WebhookEnabled || filter.Events == "" {
 		return label

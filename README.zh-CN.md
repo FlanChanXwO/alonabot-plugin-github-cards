@@ -8,7 +8,7 @@
 
 ## 安装
 
-GitHub Cards 0.2.0 面向 AlonaBot Core 0.6.0（组件协议 2）。已有安装先阅读[升级说明](docs/releasing.zh-CN.md#upgrade-013)，再通过 CLI 安装并确认信任来源：
+GitHub Cards 0.2.0 面向 AlonaBot Core 0.6.0（组件协议 2）。已有安装先阅读[升级说明](docs/agent/releasing.md#upgrade-013)，再通过 CLI 安装并确认信任来源：
 
 ```fish
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
@@ -42,18 +42,14 @@ alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 `https://<你的 AlonaBot 域名>/plugins/alonabot-plugin-github-cards/github/webhook`，
 Content type 选 `application/json`，填写相同 Secret。按需选择 Issues、Issue comments、Pull requests、Pull request reviews、Pull request review comments/threads、Commit comments、Discussions、Discussion comments、Pushes、Releases、Forks、Stars、Branch or tag creation。订阅筛选名分别为 `issues`、`issue_comment`、`prs`、`pull_request_review`、`pull_request_review_comment`、`pull_request_review_thread`、`commit_comment`、`discussion`、`discussion_comment`、`commits`、`releases`、`fork`、`star`、`create`。分支筛选用于带分支的投递；仓库级事件保持生效。
 
-## 开发与来源
-
-使用 Go 1.27.3 和 AlonaBot CLI 0.3.3。运行 `go test ./...`、`alonabot check .` 和 `alonabot test .`；版本标签触发打包和 GitHub Release。
+## 来源
 
 移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 AGPL-3.0。README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（Copyright 2014–2021 Adobe，SIL OFL 1.1；见 [字体许可](internal/render/fonts/OFL.txt)）。
 
-## 工程与开发
+## 开发
 
-自动发送 GitHub 链接卡片，查询 Issue、PR、README 和 API 限额，并通过轮询或签名 Webhook 投递仓库订阅。
+开发、CI 和发布使用 `go.mod` 锁定的 Go 和 SDK 版本，并构建匹配的 CLI。验证见[开发指南](docs/agent/development.md)，版本标签触发[打包和发布](docs/agent/releasing.md)。
 
-开发、CI 和发版使用 `go.mod` 锁定的 SDK 版本，并构建匹配的 CLI。
-
-[使用](docs/usage.zh-CN.md) · [开发](docs/development.zh-CN.md) · [架构](ARCHITECTURE.md) · [规范](docs/coding-standards.zh-CN.md) · [贡献](CONTRIBUTING.zh-CN.md)
+[使用](docs/agent/usage.md) · [开发](docs/agent/development.md) · [架构](ARCHITECTURE.md) · [规范](docs/agent/coding-standards.md) · [贡献](CONTRIBUTING.zh-CN.md)
 
 Logo 使用 [GitHub 官方 favicon](https://github.githubassets.com/favicons/favicon.svg)，默认尺寸调整为 512 × 512。

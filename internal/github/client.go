@@ -17,10 +17,11 @@ type Client struct {
 	api atomic.Pointer[gh.Client] // 启动时配置令牌，处理请求时只读。
 }
 
-var shared Client
+// processClient 保存插件进程复用的 GitHub 客户端。
+var processClient Client
 
 // Current 返回进程内复用的 GitHub 客户端对象。
-func Current() *Client { return &shared }
+func Current() *Client { return &processClient }
 
 // Initialize 为本次启动配置进程内共享的 GitHub 客户端。
 //

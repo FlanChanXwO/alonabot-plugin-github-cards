@@ -1,5 +1,5 @@
-// Package chat 处理当前会话的卡片开关和默认仓库命令。
-package chat
+// Package settings 处理聊天目标的预览开关与默认仓库命令。
+package settings
 
 import (
 	"strings"
@@ -8,7 +8,6 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // Handler 处理当前会话的预览开关和默认仓库。
@@ -24,7 +23,7 @@ func New() *Handler {
 	return &Handler{api: github.Current(), store: store.Current()}
 }
 
-// Link 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
+// SetAutoPreview 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
 // 输入无效时不修改设置，只回复用法。
 //
 // 参数：
@@ -32,18 +31,18 @@ func New() *Handler {
 //   - value：on 表示开启，off 表示关闭，忽略大小写和首尾空白。
 //
 // 成功回复时返回 nil；保存设置或回复失败时返回相应错误。
-func (h *Handler) Link(c *sdk.CommandContext, value string) error {
+func (h *Handler) SetAutoPreview(c *sdk.CommandContext, value string) error {
 	state := strings.ToLower(strings.TrimSpace(value))
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
+	if err := h.store.SetAutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
 }
 
-// DefaultRepo 查询或设置当前会话的默认 GitHub 仓库。
+// DefaultRepository 查询或设置当前会话的默认 GitHub 仓库。
 // 设置前向 GitHub 确认仓库公开，并保存 API 返回的仓库名。
 //
 // 参数：
@@ -51,10 +50,10 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 //   - name：要设为默认值的 owner/repo；留空则查询当前设置。
 //
 // 成功回复查询结果、设置结果或 GitHub 错误提示时返回 nil；读写设置或回复失败时返回相应错误。
-func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
+func (h *Handler) DefaultRepository(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.store.DefaultRepo(c, utils.Target(c))
+		repo, found, err := h.store.DefaultRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 		if err != nil {
 			return err
 		}
@@ -67,7 +66,7 @@ func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	if err := h.store.SetDefaultRepo(c, utils.Target(c), name); err != nil {
+	if err := h.store.SetDefaultRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()}, name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

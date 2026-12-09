@@ -1,5 +1,5 @@
-// Package repo 处理仓库查询、Issue、PR、README 和配额命令。
-package repo
+// Package query 处理公开仓库资源与 GitHub API 配额查询。
+package query
 
 import (
 	"fmt"
@@ -16,26 +16,25 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
-// Handler 查询公开仓库及其 Issue、PR、README 和 API 配额。
+// Handler 处理公开仓库资源和 GitHub API 配额查询。
 type Handler struct {
-	api   *github.Client // 查询公开仓库及其资源。
+	api   *github.Client // 查询公开仓库资源与 API 配额。
 	store *store.Store   // 访问当前会话的持久数据。
 }
 
-// New 装配 GitHub 仓库查询命令的处理器。
+// New 装配 GitHub 查询命令的处理器。
 //
 // 返回新的处理器实例，与其他处理器共用 GitHub 客户端和会话存储。
 func New() *Handler {
 	return &Handler{api: github.Current(), store: store.Current()}
 }
 
-// itemRef 匹配同时带仓库名和编号的命令参数。
-var itemRef = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+)$`)
+// numberedReference 匹配同时带仓库名和编号的命令参数。
+var numberedReference = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+)$`)
 
-// Reference 从 Issue 或 PR 的引用中解析编号，并向 GitHub 确认目标是公开仓库。
+// resolveReference 从 Issue 或 PR 的引用中解析编号，并向 GitHub 确认目标是公开仓库。
 // 只提供编号时优先使用会话的默认仓库；没有默认值时，只能回退到该会话唯一订阅的仓库。
 //
 // 参数：
@@ -43,12 +42,12 @@ var itemRef = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+
 //   - ref：owner/repo#42、owner/repo/42、owner/repo 42 或单独的正整数编号。
 //
 // 成功时返回仓库所有者、仓库名、编号和 nil；引用无效、没有可用仓库、读取存储或 GitHub 查询失败时返回错误。
-func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo string, number int, err error) {
+func (h *Handler) resolveReference(c *sdk.CommandContext, ref string) (owner, repo string, number int, err error) {
 	var name string
-	if match := itemRef.FindStringSubmatch(ref); match != nil {
+	if match := numberedReference.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.store.ReferenceRepo(c, utils.Target(c))
+		name, err = h.store.ReferenceRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -72,7 +71,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
 func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
-	o, r, n, err := h.Reference(c, strings.TrimSpace(reference+" "+number))
+	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -84,7 +83,7 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 	return c.Reply(text, render.Card(fmt.Sprintf("%s/%s/issues/%d", o, r, n)))
 }
 
-// Pr 查询公开仓库中的拉取请求，并以详情和预览图回复。
+// PullRequest 查询公开仓库中的拉取请求，并以详情和预览图回复。
 // 已合并的拉取请求显示为 merged；引用无效或查询失败时改为回复错误提示。
 //
 // 参数：
@@ -93,8 +92,8 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 //   - number：单独传入的 PR 编号；reference 已包含编号时留空。
 //
 // 成功回复详情或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) Pr(c *sdk.CommandContext, reference, number string) error {
-	o, r, n, err := h.Reference(c, strings.TrimSpace(reference+" "+number))
+func (h *Handler) PullRequest(c *sdk.CommandContext, reference, number string) error {
+	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -153,14 +152,14 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	return err
 }
 
-// Limit 查询 GitHub API 的配额，逐项回复剩余次数、总限额和 UTC 重置时间。
+// RateLimits 查询 GitHub API 的配额，逐项回复剩余次数、总限额和 UTC 重置时间。
 // 查询失败时改为回复错误提示。
 //
 // 参数：
 //   - c：提供 GitHub 请求上下文、当前会话的语言及回复接口。
 //
 // 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) Limit(c *sdk.CommandContext) error {
+func (h *Handler) RateLimits(c *sdk.CommandContext) error {
 	limits, err := h.api.RateLimits(c)
 	if err != nil {
 		return errors.HandleErr(c, err)
