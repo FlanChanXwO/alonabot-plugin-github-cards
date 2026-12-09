@@ -1,5 +1,9 @@
 # 0.2.0
 
+## Added
+
+- Localize the plugin description, command menu descriptions, configuration hints, and link preview toggle status in English and Simplified Chinese.
+
 ## Changed
 
 - Target AlonaBot Core and SDK v0.6.0 (component protocol 2). CI and release packaging use the same pinned SDK.
