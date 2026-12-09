@@ -38,12 +38,11 @@ func (h *dispatcher) start(cfg config.Config, api *github.Client, data *store.St
 //
 // 参数：
 //   - p：承载 HTTP 路由和定时任务的 SDK 插件实例。
-//
-// 返回启动时用来注入依赖的函数。
-func Register(p *sdk.Plugin) func(config.Config, *github.Client, *store.Store) {
+//   - addInitializer：登记启动时的依赖初始化步骤。
+func Register(p *sdk.Plugin, addInitializer func(func(config.Config, *github.Client, *store.Store))) {
 	h := &dispatcher{}
 	p.HTTP(http.MethodPost, webhookPath).Auth(web.AuthCallbackSignature).Handle(http.HandlerFunc(h.hook))
 	p.Every(pollJobID, pollJobInterval).Handle(h.poll)
 	p.Every(webhookJobID, webhookJobInterval).Handle(h.deliverWebhook)
-	return h.start
+	addInitializer(h.start)
 }

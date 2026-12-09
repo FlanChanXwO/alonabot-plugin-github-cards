@@ -19,9 +19,13 @@ import (
 func New() *sdk.Plugin {
 	p := sdk.NewPlugin()
 	store.RegisterMigrations(p)
-	startResponses := handler.Register(p)
-	startNotifications := notification.Register(p)
-	p.OnStart(func(ctx context.Context) error { return start(ctx, p, startResponses, startNotifications) })
+	var initializers []func(config.Config, *github.Client, *store.Store)
+	addInitializer := func(initialize func(config.Config, *github.Client, *store.Store)) {
+		initializers = append(initializers, initialize)
+	}
+	handler.Register(p, addInitializer)
+	notification.Register(p, addInitializer)
+	p.OnStart(func(ctx context.Context) error { return start(ctx, p, initializers) })
 	return p
 }
 
@@ -30,11 +34,10 @@ func New() *sdk.Plugin {
 // 参数：
 //   - ctx：插件启动上下文。
 //   - p：提供本次启动配置的 SDK 插件实例。
-//   - startResponses：为已注册的聊天处理器注入依赖。
-//   - startNotifications：为已注册的后台通知注入依赖。
+//   - initializers：交互处理器与后台通知登记的依赖初始化步骤。
 //
 // 启动成功时返回 nil；配置、客户端或存储初始化失败时返回对应错误。
-func start(ctx context.Context, p *sdk.Plugin, startResponses, startNotifications func(config.Config, *github.Client, *store.Store)) error {
+func start(ctx context.Context, p *sdk.Plugin, initializers []func(config.Config, *github.Client, *store.Store)) error {
 	cfg, err := config.Load(p.Config())
 	if err != nil {
 		return err
@@ -54,7 +57,8 @@ func start(ctx context.Context, p *sdk.Plugin, startResponses, startNotification
 	if held > 0 {
 		slog.Warn("GitHub Cards preserved legacy sessions whose chat type could not be confirmed; notifications for these sessions are paused", "session_count", held)
 	}
-	startResponses(cfg, api, data)
-	startNotifications(cfg, api, data)
+	for _, initialize := range initializers {
+		initialize(cfg, api, data)
+	}
 	return nil
 }
