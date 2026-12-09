@@ -1,4 +1,5 @@
-package command
+// Package subscription 处理订阅、取消订阅和列表命令。
+package subscription
 
 import (
 	"context"
@@ -7,8 +8,32 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/shared"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	filters "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 )
+
+// Handler 处理订阅、取消订阅和列表命令。
+type Handler struct {
+	API            *github.Client // 查询 GitHub 仓库及资源。
+	Store          *store.Store   // 访问当前插件的会话数据。
+	WebhookEnabled bool
+}
+
+// Register 注册本组命令和位置参数。
+//
+// 参数：
+//   - p：承载本组命令的 SDK 插件实例。
+func (h *Handler) Register(p *sdk.Plugin) {
+	p.Command("ghsub").Description("Subscribe to GitHub updates").
+		Args("repository", "branch_or_events", "events").
+		Optional("repository").Optional("branch_or_events").Optional("events").Handle(h.subscribe)
+	p.Command("ghunsub").Description("Unsubscribe from GitHub updates").
+		Args("repository", "branch_or_events", "events").
+		Optional("repository").Optional("branch_or_events").Optional("events").Handle(h.unsubscribe)
+	p.Command("ghlist").Description("List GitHub subscriptions").Handle(h.list)
+}
 
 // subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
 // 仓库经 GitHub 验证后保存，订阅同时将该仓库设为会话默认仓库。
@@ -20,16 +45,16 @@ import (
 //   - events：显式指定分支后可传入的逗号分隔事件列表，留空则省略该参数。
 //
 // 成功回复订阅结果、用法或 GitHub 错误提示时返回 nil；保存订阅或回复失败时返回相应错误。
-func (h *Handlers) subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
-	filter, err := subscription.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
+func (h *Handler) subscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+	filter, err := filters.Parse(strings.Join([]string{repository, branchOrEvents, events}, " "))
 	if err != nil {
 		return c.Reply(c.T("github.filter_usage"))
 	}
 	filter.Repo, err = h.API.PublicRepo(c, filter.Repo)
 	if err != nil {
-		return githubFailure(c, err)
+		return shared.ReplyGitHubError(c, err)
 	}
-	created, err := h.Store.Subscribe(c, commandTarget(c), filter)
+	created, err := h.Store.Subscribe(c, shared.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -49,16 +74,16 @@ func (h *Handlers) subscribe(c *sdk.CommandContext, repository, branchOrEvents, 
 //   - events：显式指定分支后可传入的逗号分隔事件列表。
 //
 // 成功回复删除条数或用法时返回 nil；删除订阅或回复失败时返回相应错误。
-func (h *Handlers) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
-	var filter *subscription.Filter
+func (h *Handler) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents, events string) error {
+	var filter *filters.Filter
 	if input := strings.TrimSpace(repository + " " + branchOrEvents + " " + events); input != "" {
-		value, err := subscription.Parse(input)
+		value, err := filters.Parse(input)
 		if err != nil {
 			return c.Reply(c.T("github.filter_usage"))
 		}
 		filter = &value
 	}
-	count, err := h.Store.Unsubscribe(c, commandTarget(c), filter)
+	count, err := h.Store.Unsubscribe(c, shared.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -71,8 +96,8 @@ func (h *Handlers) unsubscribe(c *sdk.CommandContext, repository, branchOrEvents
 //   - c：标识要查询的会话，并提供当前语言及回复接口。
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
-func (h *Handlers) list(c *sdk.CommandContext) error {
-	subs, err := h.Store.ForChat(c, commandTarget(c))
+func (h *Handler) list(c *sdk.CommandContext) error {
+	subs, err := h.Store.ForChat(c, shared.Target(c))
 	if err != nil {
 		return err
 	}
@@ -94,7 +119,7 @@ func (h *Handlers) list(c *sdk.CommandContext) error {
 //   - filter：包含仓库、分支和事件列表的订阅条件。
 //
 // 返回供订阅确认消息或列表显示的标签。
-func (h *Handlers) subscriptionLabel(ctx context.Context, filter subscription.Filter) string {
+func (h *Handler) subscriptionLabel(ctx context.Context, filter filters.Filter) string {
 	label := filter.Label()
 	if h.WebhookEnabled || filter.Events == "" {
 		return label

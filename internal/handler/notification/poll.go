@@ -1,4 +1,4 @@
-package handler
+package notification
 
 import (
 	"context"
@@ -31,7 +31,7 @@ func (h *Handler) poll(c *sdk.TaskContext) error {
 	}
 	defer h.polls.Unlock()
 	if !h.modeRecorded {
-		if err := h.Store.RecordMode(c, h.config.WebhookEnabled); err != nil {
+		if err := h.store.RecordMode(c, h.config.WebhookEnabled); err != nil {
 			return err
 		}
 		h.modeRecorded = true
@@ -55,7 +55,7 @@ func (h *Handler) poll(c *sdk.TaskContext) error {
 //
 // 返回读取订阅的错误，或各仓库错误的合并结果。
 func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
-	subs, err := h.Store.ForPolling(ctx)
+	subs, err := h.store.ForPolling(ctx)
 	if err != nil {
 		return err
 	}
@@ -86,7 +86,7 @@ func (h *Handler) pollUpdates(ctx context.Context, cutoff int64) error {
 func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
 	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].Repo
-	if _, err := h.API.PublicRepo(ctx, repo); err != nil {
+	if _, err := h.api.PublicRepo(ctx, repo); err != nil {
 		return err
 	}
 	owner, name, _ := strings.Cut(repo, "/")
@@ -110,10 +110,10 @@ func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cuto
 	var repoItems []github.Update
 	var issueErr, releaseErr error
 	if base.needed["issues"] || base.needed["prs"] {
-		repoItems, issueErr = h.API.IssuesSince(ctx, owner, name, base.since)
+		repoItems, issueErr = h.api.IssuesSince(ctx, owner, name, base.since)
 	}
 	if base.needed["releases"] {
-		releases, err := h.API.ReleasesSince(ctx, owner, name, base.since)
+		releases, err := h.api.ReleasesSince(ctx, owner, name, base.since)
 		releaseErr = err
 		repoItems = append(repoItems, releases...)
 	}
@@ -123,7 +123,7 @@ func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cuto
 	}
 	commits := map[string]branchResult{}
 	for branch, since := range branches {
-		items, err := h.API.CommitsSince(ctx, owner, name, branch, since)
+		items, err := h.api.CommitsSince(ctx, owner, name, branch, since)
 		commits[branch] = branchResult{items, err}
 	}
 	// 3. 按各订阅自己的游标与筛选条件投递；保留失败来源的游标供下轮继续。
@@ -166,7 +166,7 @@ func (h *Handler) pollRepo(ctx context.Context, group []store.Subscription, cuto
 			errs = append(errs, prior)
 			continue
 		}
-		if err := h.Store.Advance(ctx, sub, cutoff); err != nil {
+		if err := h.store.Advance(ctx, sub, cutoff); err != nil {
 			errs = append(errs, err)
 		}
 	}

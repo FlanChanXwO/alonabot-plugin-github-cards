@@ -6,7 +6,9 @@
 
 | 包 | 职责 |
 | --- | --- |
-| `internal/handler` | `root.go` 组装入口，`command/` 注册并处理命令；`card.go` 接收 SDK 正则捕获，`poll.go`、`webhook.go` 协调后台投递。 |
+| `internal/handler` | 根目录只有 `root.go`，装配依赖并注册各处理器。 |
+| `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自注册路由和参数。 |
+| `internal/handler/card`、`internal/handler/notification` | SDK 正则卡片响应；Webhook 和轮询投递。 |
 | `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
 | `internal/config` | 读取 SDK 配置并检查插件启用所需的条件。 |
 | `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |

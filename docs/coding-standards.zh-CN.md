@@ -210,7 +210,7 @@ func (s *Session) Call(ctx context.Context, req Request) (Response, error) {
 
 ## 本仓差异
 
-SDK 响应在 `internal/handler/root.go` 注册，GitHub API、配置与 SQLite 分别由 `internal/github`、`internal/config`、`internal/store` 管理。命令注册和实现放在 `internal/handler/command/`。单参数直接绑定，文本模式优先用 SDK 正则路由，只有类型化路由表达不了时才用 Raw。可独立使用的领域辅助函数放到对应包，不混入 Handler。纯整理不得改动路由 ID、持久化键、游标语义或 Webhook 鉴权。已经应用的 SQLite 迁移不改写，升级用数据库副本验证。上面的 Core SQL 限制不适用于本插件。共享规则继续跟随 Core。
+SDK 响应在 `internal/handler/root.go` 注册，GitHub API、配置与 SQLite 分别由 `internal/github`、`internal/config`、`internal/store` 管理。`internal/handler/` 根目录只保留 `root.go`，负责装配依赖并注册各处理器。命令按职责放进 `internal/handler/` 的子目录，例如 `internal/handler/repo/`。单参数直接绑定，文本模式优先用 SDK 正则路由，只有类型化路由表达不了时才用 Raw。可独立使用的领域辅助函数放到对应包，不混入 Handler。纯整理不得改动路由 ID、持久化键、游标语义或 Webhook 鉴权。已经应用的 SQLite 迁移不改写，升级用数据库副本验证。上面的 Core SQL 限制不适用于本插件。共享规则继续跟随 Core。
 
 
 ### GitHub Cards 项目规则
