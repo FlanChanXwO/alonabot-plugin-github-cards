@@ -7,11 +7,11 @@
 | 包 | 职责 |
 | --- | --- |
 | `internal/handler` | 入口层：[routes.go](internal/handler/routes.go) 声明命令和正则路由，[root.go](internal/handler/root.go) 统一向 SDK 注册。 |
-| [handler/settings](internal/handler/settings/settings.go) | 处理聊天目标的预览开关和默认仓库。 |
-| [handler/preview](internal/handler/preview/preview.go) | 按匹配规则发送链接预览。 |
-| [handler/query](internal/handler/query/query.go) | 处理 Issue、PR、README 和 API 配额查询。 |
-| [handler/subscriptions](internal/handler/subscriptions/subscriptions.go) | 处理订阅、取消订阅和列表命令。 |
-| [handler/commandcontext](internal/handler/commandcontext/context.go) | 提取聊天目标键，统一回复 GitHub 查询错误；供命令处理器复用。 |
+| [handler/settings](internal/handler/settings/chat_settings_commands.go) | 处理聊天目标的预览开关和默认仓库。 |
+| [handler/preview](internal/handler/preview/link_preview.go) | 按匹配规则发送链接预览。 |
+| [handler/query](internal/handler/query/repository_queries.go) | 处理 Issue、PR 和 README 查询；[api_rate_limits.go](internal/handler/query/api_rate_limits.go) 单独处理 API 配额。 |
+| [handler/subscriptions](internal/handler/subscriptions/subscription_commands.go) | 处理订阅、取消订阅和列表命令。 |
+| [internal/reply](internal/reply/github_error.go) | 记录 GitHub 请求错误并发送本地化回复。 |
 | `internal/notification` | 注册签名 Webhook 和定时任务，管理入队、轮询和投递；轮询与 Webhook 投递任务共享一把锁。 |
 | `internal/github` | 持有进程内复用的 API 客户端，负责公开仓库检查、资源查询和分页。 |
 | `internal/config` | 校验 SDK 配置并提供本次启动的只读快照。 |
@@ -19,7 +19,7 @@
 | `internal/subscription` | 定义订阅条件的语法和匹配规则，由订阅命令与通知流程共同使用。 |
 | `internal/render` | 构造卡片图片地址，将 README 渲染成分页图片。 |
 
-入口层只声明和绑定路由。各处理器子包分别依赖所需的 GitHub 接口、受管存储、订阅规则或渲染逻辑，彼此独立；GitHub 客户端和存储访问对象在处理器构造时取得。命令的可选位置参数由 SDK 回调标签声明。链接预览先由 SDK 正则匹配，再检查触发词与当前聊天目标的开关。匹配且通过规则时，Core 将消息标记为已匹配命令；关闭或触发词不匹配时，消息保持原标记。
+入口层只声明和绑定路由；其子包分别处理实际注册的命令，包括用于链接预览的 SDK 正则命令。处理器按职责调用 GitHub、存储、订阅规则、渲染或错误回复包。命令的可选位置参数由 SDK 回调标签声明。链接预览先由 SDK 正则匹配，再检查触发词与当前聊天目标的开关。匹配且通过规则时，Core 将消息标记为已匹配命令；关闭或触发词不匹配时，消息保持原标记。
 
 ## 持久状态
 

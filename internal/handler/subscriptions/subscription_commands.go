@@ -10,7 +10,7 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/commandcontext"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 )
@@ -45,9 +45,9 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	}
 	filter.Repo, err = h.api.PublicRepo(c, filter.Repo)
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
-	created, err := h.store.Subscribe(c, commandcontext.Target(c), filter)
+	created, err := h.store.Subscribe(c, store.Target{Instance: c.Instance(), Session: c.Session()}, filter)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 		}
 		filter = &value
 	}
-	count, err := h.store.Unsubscribe(c, commandcontext.Target(c), filter)
+	count, err := h.store.Unsubscribe(c, store.Target{Instance: c.Instance(), Session: c.Session()}, filter)
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
 func (h *Handler) ListSubscriptions(c *sdk.CommandContext) error {
-	subs, err := h.store.ForChat(c, commandcontext.Target(c))
+	subs, err := h.store.ForChat(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 	if err != nil {
 		return err
 	}

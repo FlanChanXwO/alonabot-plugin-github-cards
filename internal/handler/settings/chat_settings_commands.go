@@ -6,7 +6,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/commandcontext"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -36,7 +36,7 @@ func (h *Handler) SetAutoPreview(c *sdk.CommandContext, value string) error {
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, commandcontext.Target(c), state == "on"); err != nil {
+	if err := h.store.SetAutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -53,7 +53,7 @@ func (h *Handler) SetAutoPreview(c *sdk.CommandContext, value string) error {
 func (h *Handler) DefaultRepository(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.store.DefaultRepo(c, commandcontext.Target(c))
+		repo, found, err := h.store.DefaultRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 		if err != nil {
 			return err
 		}
@@ -64,9 +64,9 @@ func (h *Handler) DefaultRepository(c *sdk.CommandContext, name string) error {
 	}
 	name, err := h.api.PublicRepo(c, name)
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
-	if err := h.store.SetDefaultRepo(c, commandcontext.Target(c), name); err != nil {
+	if err := h.store.SetDefaultRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()}, name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

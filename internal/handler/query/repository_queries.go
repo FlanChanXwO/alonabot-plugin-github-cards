@@ -7,14 +7,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/commandcontext"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/reply"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -47,7 +46,7 @@ func (h *Handler) resolveReference(c *sdk.CommandContext, ref string) (owner, re
 	if match := numberedReference.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.store.ReferenceRepo(c, commandcontext.Target(c))
+		name, err = h.store.ReferenceRepo(c, store.Target{Instance: c.Instance(), Session: c.Session()})
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -73,11 +72,11 @@ func (h *Handler) resolveReference(c *sdk.CommandContext, ref string) (owner, re
 func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	issue, err := h.api.Issue(c, o, r, n)
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	text := c.T("github.issue", "number", n, "title", issue.GetTitle(), "state", issue.GetState(), "user", issue.GetUser().GetLogin(), "comments", issue.GetComments(), "url", issue.GetHTMLURL(), "body", issue.GetBody())
 	return c.Reply(text, render.Card(fmt.Sprintf("%s/%s/issues/%d", o, r, n)))
@@ -95,11 +94,11 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 func (h *Handler) PullRequest(c *sdk.CommandContext, reference, number string) error {
 	o, r, n, err := h.resolveReference(c, strings.TrimSpace(reference+" "+number))
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	pr, err := h.api.PullRequest(c, o, r, n)
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	state := pr.GetState()
 	if pr.GetMerged() {
@@ -124,12 +123,12 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	}
 	repo, err := h.api.PublicRepo(c, name[0])
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	o, r, _ := strings.Cut(repo, "/")
 	body, err := h.api.Readme(c, o, r)
 	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
+		return reply.GitHubError(c, err)
 	}
 	full := repo + " README\n\n" + body
 	var images message.Chain
@@ -150,23 +149,4 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	}
 	_, err = c.Send(images)
 	return err
-}
-
-// RateLimits 查询 GitHub API 的配额，逐项回复剩余次数、总限额和 UTC 重置时间。
-// 查询失败时改为回复错误提示。
-//
-// 参数：
-//   - c：提供 GitHub 请求上下文、当前会话的语言及回复接口。
-//
-// 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
-func (h *Handler) RateLimits(c *sdk.CommandContext) error {
-	limits, err := h.api.RateLimits(c)
-	if err != nil {
-		return commandcontext.ReplyGitHubError(c, err)
-	}
-	var lines []string
-	for _, rate := range limits {
-		lines = append(lines, c.T("github.rate", "name", rate.Name, "remaining", rate.Remaining, "limit", rate.Limit, "reset", rate.Reset.UTC().Format(time.RFC3339)))
-	}
-	return c.Reply(strings.Join(lines, "\n"))
 }
