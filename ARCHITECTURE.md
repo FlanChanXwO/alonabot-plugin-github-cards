@@ -14,7 +14,7 @@
 
 路由优先用位置参数绑定；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。
 
-受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；轮询与 Webhook 投递共享实例内互斥锁。
+受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包在同一连接上使用 GORM，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
 
 The internal package owns its business state and external effects; Core owns managed storage and scheduling lifecycles. Plugin identity and configuration semantics are unchanged. Schema v2 rewrites instance-scoped chat keys; destinations without a known type stay paused, not guessed.
 

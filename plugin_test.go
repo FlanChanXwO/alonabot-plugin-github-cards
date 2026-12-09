@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"database/sql"
+	_ "embed"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -20,6 +21,12 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
 	"github.com/google/go-github/v93/github"
 )
+
+//go:embed testdata/sql/set_subscription_cursor.sql
+var setSubscriptionCursorSQL string
+
+//go:embed testdata/sql/read_subscription_cursor.sql
+var readSubscriptionCursorSQL string
 
 // githubFixture 启动本地 GitHub API 替身并构造 GitHub Cards 插件。
 //
@@ -163,7 +170,7 @@ func testPollingUsesBaselineAndCursor(t *testing.T) {
 	ctx := t.Context()
 	// 游标应排除 2019 年的旧 issue，并接收一分钟前的新 issue。
 	baseline := time.Now().Add(-time.Hour).Unix()
-	if _, err := db.ExecContext(ctx, "UPDATE subscriptions SET since=?", baseline); err != nil {
+	if _, err := db.ExecContext(ctx, setSubscriptionCursorSQL, baseline); err != nil {
 		t.Fatal(err)
 	}
 	sent := triggerJobSends(t, h, p, "github-poll")
@@ -175,7 +182,7 @@ func testPollingUsesBaselineAndCursor(t *testing.T) {
 		t.Fatalf("poll messages: %+v", sent)
 	}
 	var cursor int64
-	if err := db.QueryRowContext(ctx, "SELECT since FROM subscriptions").Scan(&cursor); err != nil {
+	if err := db.QueryRowContext(ctx, readSubscriptionCursorSQL).Scan(&cursor); err != nil {
 		t.Fatal(err)
 	}
 	if cursor <= baseline {

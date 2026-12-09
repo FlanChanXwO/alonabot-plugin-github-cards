@@ -3,12 +3,28 @@ package store
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 )
+
+//go:embed migrations/002_list_session_keys.sql
+var legacySessionKeysSQL string
+
+//go:embed migrations/002_update_chat_settings.sql
+var migrateChatSettingsSQL string
+
+//go:embed migrations/002_update_subscriptions.sql
+var migrateSubscriptionsSQL string
+
+//go:embed migrations/002_update_deliveries.sql
+var migrateDeliveriesSQL string
+
+//go:embed migrations/002_update_webhook_queue.sql
+var migrateWebhookQueueSQL string
 
 var legacySessionEscape = strings.NewReplacer("%", "%25", "#", "%23")
 var legacySessionUnescape = strings.NewReplacer("%25", "%", "%23", "#")
@@ -32,10 +48,10 @@ func migrateSessions(ctx context.Context, tx *sql.Tx) error {
 		}
 		// 地址冲突由原有主键约束报告，迁移回滚，不覆盖任一会话的数据。
 		for _, statement := range []string{
-			"UPDATE chat_settings SET session=? WHERE instance=? AND session=?",
-			"UPDATE subscriptions SET session=? WHERE instance=? AND session=?",
-			"UPDATE deliveries SET session=? WHERE instance=? AND session=?",
-			"UPDATE webhook_queue SET session=? WHERE instance=? AND session=?",
+			migrateChatSettingsSQL,
+			migrateSubscriptionsSQL,
+			migrateDeliveriesSQL,
+			migrateWebhookQueueSQL,
 		} {
 			if _, err := tx.ExecContext(ctx, statement, target, key.instance, key.session); err != nil {
 				return fmt.Errorf("migrate GitHub Cards session keys: %w", err)
@@ -58,7 +74,7 @@ type sessionKey struct {
 //
 // 返回按实例和地址排序的会话键；读取或关闭查询结果失败时返回错误。
 func legacySessionKeys(ctx context.Context, tx *sql.Tx) (keys []sessionKey, err error) {
-	rows, err := tx.QueryContext(ctx, storedSessionKeys+" ORDER BY instance,session")
+	rows, err := tx.QueryContext(ctx, legacySessionKeysSQL)
 	if err != nil {
 		return nil, err
 	}

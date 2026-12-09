@@ -5,16 +5,19 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	_ "embed"
 	"fmt"
 
 	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
+	"github.com/libtnb/sqlite"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+	"gorm.io/gorm/logger"
 )
 
 // Store 访问当前插件实例的持久状态。数据库连接由 Core 托管，不在插件内关闭。
 type Store struct {
-	db *sql.DB
+	db *gorm.DB
 }
 
 // Open 取得当前插件实例已完成迁移的受管 SQLite 连接。连接的生命周期由 Core 管理。
@@ -28,13 +31,25 @@ func Open(ctx context.Context) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: db}, nil
+	orm, err := gorm.Open(sqlite.New(sqlite.Config{Conn: db}), &gorm.Config{
+		SkipDefaultTransaction: true,                                  // 多步写入在调用处显式开启事务。
+		DisableAutomaticPing:   true,                                  // SDK 打开时已检查连接。
+		Logger:                 logger.Default.LogMode(logger.Silent), // 错误交由调用方记录。
+	})
+	if err != nil {
+		return nil, fmt.Errorf("initialize GitHub Cards storage: %w", err)
+	}
+	return &Store{db: orm}, nil
 }
 
 // Target 保留数据库主键中的适配器实例与会话地址；不同实例不共享会话状态。
 type Target struct {
-	Instance, Session string
+	Instance string `gorm:"column:instance;primaryKey"`
+	Session  string `gorm:"column:session;primaryKey"`
 }
+
+//go:embed sql/count_held_sessions.sql
+var countHeldSessionsSQL string
 
 // HeldSessionCount 统计因旧地址类型无法确认而暂停通知的会话数。按实例和会话地址去重，同一会话跨表只计一次。
 //
@@ -44,33 +59,23 @@ type Target struct {
 // 返回待核对的会话数；查询失败时返回错误。
 func (s *Store) HeldSessionCount(ctx context.Context) (int, error) {
 	var held int
-	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM ("+storedSessionKeys+") WHERE session LIKE ?", legacySessionPrefix+"%").Scan(&held)
+	err := s.db.WithContext(ctx).Raw(countHeldSessionsSQL, legacySessionPrefix+"%").Row().Scan(&held)
 	if err != nil {
 		return 0, fmt.Errorf("count unresolved GitHub Cards sessions: %w", err)
 	}
 	return held, nil
 }
 
-// transaction 在一个事务中执行写入。回调成功后提交；回调失败或 panic 时仍尝试回滚。
+// conditions 生成匹配当前会话的精确条件，包括空字符串。
 //
-// 参数：
-//   - ctx：控制本次数据库操作的取消与期限。
-//   - run：使用传入事务执行写入的回调；返回错误将阻止提交。
+// 返回实例和会话地址的等值条件。
+func (t Target) conditions() map[string]any {
+	return map[string]any{colInstance: t.Instance, colSession: t.Session}
+}
+
+// activeSessions 排除因无法识别旧地址而暂停投递的会话。
 //
-// 返回开启事务、执行回调或提交的错误；遇到额外的回滚错误时一并返回。
-func (s *Store) transaction(ctx context.Context, run func(*sql.Tx) error) (err error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	// 提交后回滚只返回 ErrTxDone；其他清理错误与业务错误一起返回。
-	defer func() {
-		if rollbackErr := tx.Rollback(); rollbackErr != nil && !errors.Is(rollbackErr, sql.ErrTxDone) {
-			err = errors.Join(err, rollbackErr)
-		}
-	}()
-	if err := run(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+// 返回适用于订阅和待发队列的筛选条件。
+func activeSessions() clause.Expression {
+	return clause.Not(clause.Like{Column: colSession, Value: legacySessionPrefix + "%"})
 }

@@ -9,12 +9,17 @@ const (
 // legacySessionPrefix 保留无法确认目标的旧地址。它不是合法的实例名前缀，不会被 SDK 当成发送地址。
 const legacySessionPrefix = "!legacy:"
 
-// storedSessionKeys 汇总必须一起改写的四张表中的会话键。
-const storedSessionKeys = `SELECT instance,session FROM chat_settings
-UNION SELECT instance,session FROM subscriptions
-UNION SELECT instance,session FROM deliveries
-UNION SELECT instance,session FROM webhook_queue`
-
-// upsertDefaultRepo 更新默认仓库，保留同一会话的自动卡片开关。
-const upsertDefaultRepo = `INSERT INTO chat_settings(instance,session,repo) VALUES(?,?,?)
- ON CONFLICT(instance,session) DO UPDATE SET repo=excluded.repo`
+// 列名对应 SQLite 现有表结构，用于构造有显式零值语义的条件、排序和更新。
+const (
+	colInstance = "instance"
+	colSession  = "session"
+	colAuto     = "auto"
+	colRepo     = "repo"
+	colBranch   = "branch"
+	colEvents   = "events"
+	colSince    = "since"
+	colID       = "id"
+	colFailed   = "failed"
+	colRowID    = "rowid"
+	colWebhook  = "webhook"
+)

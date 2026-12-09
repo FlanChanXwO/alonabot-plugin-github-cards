@@ -2,8 +2,8 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Delivered 检查目标会话是否已登记这次通知，其他会话的投递记录不影响结果。
@@ -15,10 +15,11 @@ import (
 //
 // 返回是否已登记；查询去重记录失败时返回错误。
 func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, error) {
-	var sent bool
-	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deliveries
-   WHERE instance=? AND session=? AND id=?)`, target.Instance, target.Session, id).Scan(&sent)
-	return sent, err
+	var count int64
+	conditions := target.conditions()
+	conditions[colID] = id
+	err := s.db.WithContext(ctx).Model(&deliveryRecord{}).Where(conditions).Count(&count).Error
+	return count != 0, err
 }
 
 // RecordDelivery 登记已获适配器确认的通知。写入去重记录和向平台发送并非同一个事务。
@@ -30,14 +31,7 @@ func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, 
 //
 // 写入失败时返回错误，包括重复插入已有去重键。
 func (s *Store) RecordDelivery(ctx context.Context, target Target, id string) error {
-	_, err := s.db.ExecContext(ctx, "INSERT INTO deliveries(instance,session,id) VALUES(?,?,?)", target.Instance, target.Session, id)
-	return err
-}
-
-// QueuedWebhook 保存每个目标独立的待投递消息。ID 用于去重，Delivery 是 GitHub 投递号，供排错用。
-type QueuedWebhook struct {
-	Target
-	ID, Delivery, Text string
+	return s.db.WithContext(ctx).Create(&deliveryRecord{Target: target, ID: id}).Error
 }
 
 // EnqueueWebhook 在一个事务中为所有匹配的会话登记待投递消息。重复入队仅清除失败标记，不覆盖原正文或投递号。
@@ -51,11 +45,13 @@ type QueuedWebhook struct {
 //
 // 入队或提交失败时返回错误，整批目标不会部分入队。
 func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
-	return s.transaction(ctx, func(tx *sql.Tx) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, target := range targets {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO webhook_queue(instance,session,id,delivery,text)
-   VALUES(?,?,?,?,?) ON CONFLICT(instance,session,id) DO UPDATE SET failed=0`,
-				target.Instance, target.Session, id, delivery, text); err != nil {
+			item := QueuedWebhook{Target: target, ID: id, Delivery: delivery, Text: text}
+			if err := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: colInstance}, {Name: colSession}, {Name: colID}},
+				DoUpdates: clause.AssignmentColumns([]string{colFailed}),
+			}).Create(&item).Error; err != nil {
 				return err
 			}
 		}
@@ -70,19 +66,12 @@ func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delive
 //
 // 返回待投递消息；读取或关闭查询结果失败时返回错误。
 func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT instance,session,id,delivery,text FROM webhook_queue WHERE failed=0 AND session NOT LIKE ? ORDER BY rowid`, legacySessionPrefix+"%")
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var item QueuedWebhook
-		if err := rows.Scan(&item.Instance, &item.Session, &item.ID, &item.Delivery, &item.Text); err != nil {
-			return nil, err
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
+	err = s.db.WithContext(ctx).
+		Where(map[string]any{colFailed: false}).
+		Where(activeSessions()).
+		Order(clause.OrderByColumn{Column: clause.Column{Name: colRowID}}).
+		Find(&items).Error
+	return items, err
 }
 
 // FinishWebhook 投递成功后删除队列记录，失败时保留记录并暂停投递，直至同一事件再次入队。
@@ -94,10 +83,11 @@ func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err
 //
 // 更新或删除队列项失败时返回错误。
 func (s *Store) FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
+	conditions := item.Target.conditions()
+	conditions[colID] = item.ID
+	query := s.db.WithContext(ctx).Where(conditions)
 	if failed {
-		_, err := s.db.ExecContext(ctx, "UPDATE webhook_queue SET failed=1 WHERE instance=? AND session=? AND id=?", item.Instance, item.Session, item.ID)
-		return err
+		return query.Model(&QueuedWebhook{}).UpdateColumn(colFailed, true).Error
 	}
-	_, err := s.db.ExecContext(ctx, "DELETE FROM webhook_queue WHERE instance=? AND session=? AND id=?", item.Instance, item.Session, item.ID)
-	return err
+	return query.Delete(&QueuedWebhook{}).Error
 }

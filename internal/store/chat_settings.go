@@ -2,9 +2,15 @@ package store
 
 import (
 	"context"
-	"database/sql"
+	_ "embed"
 	"errors"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+//go:embed sql/reference_repo.sql
+var referenceRepoSQL string
 
 // AutoLinks 读取会话的自动卡片开关。该会话没有设置时沿用插件配置。
 //
@@ -15,15 +21,15 @@ import (
 //
 // 返回当前是否启用自动卡片；读取设置失败时返回错误。
 func (s *Store) AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) {
-	var enabled sql.NullBool
-	err := s.db.QueryRowContext(ctx, "SELECT auto FROM chat_settings WHERE instance=? AND session=?", target.Instance, target.Session).Scan(&enabled)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var settings chatSettings
+	err := s.db.WithContext(ctx).Select(colAuto).Where(target.conditions()).Take(&settings).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return false, err
 	}
-	if !enabled.Valid {
+	if settings.Auto == nil {
 		return fallback, nil
 	}
-	return enabled.Bool, nil
+	return *settings.Auto, nil
 }
 
 // SetAutoLinks 更新会话的自动卡片开关，保留同一会话的默认仓库。
@@ -35,9 +41,11 @@ func (s *Store) AutoLinks(ctx context.Context, target Target, fallback bool) (bo
 //
 // 保存设置失败时返回错误。
 func (s *Store) SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO chat_settings(instance,session,auto) VALUES(?,?,?)
- ON CONFLICT(instance,session) DO UPDATE SET auto=excluded.auto`, target.Instance, target.Session, enabled)
-	return err
+	settings := chatSettings{Target: target, Auto: &enabled}
+	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: colInstance}, {Name: colSession}},
+		DoUpdates: clause.AssignmentColumns([]string{colAuto}),
+	}).Create(&settings).Error
 }
 
 // DefaultRepo 读取会话显式设置的默认仓库，不从订阅推断。
@@ -48,12 +56,15 @@ func (s *Store) SetAutoLinks(ctx context.Context, target Target, enabled bool) e
 //
 // 返回仓库名及是否已设置；查询失败时返回错误。
 func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err error) {
-	var stored sql.NullString
-	err = s.db.QueryRowContext(ctx, "SELECT repo FROM chat_settings WHERE instance=? AND session=?", target.Instance, target.Session).Scan(&stored)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	var settings chatSettings
+	err = s.db.WithContext(ctx).Select(colRepo).Where(target.conditions()).Take(&settings).Error
+	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", false, err
 	}
-	return stored.String, stored.Valid, nil
+	if settings.Repo == nil {
+		return "", false, nil
+	}
+	return *settings.Repo, true, nil
 }
 
 // SetDefaultRepo 保存会话的默认仓库，不改变自动卡片开关。
@@ -65,8 +76,7 @@ func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok
 //
 // 保存默认仓库失败时返回错误。
 func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) error {
-	_, err := s.db.ExecContext(ctx, upsertDefaultRepo, target.Instance, target.Session, repo)
-	return err
+	return upsertDefaultRepo(s.db.WithContext(ctx), target, repo)
 }
 
 // ReferenceRepo 为省略仓库名的 Issue 或 PR 编号确定归属。优先使用默认仓库，其次使用该会话唯一订阅的仓库。
@@ -78,8 +88,22 @@ func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) 
 // 返回仓库名；无法确定时返回空串，查询失败时返回错误。
 func (s *Store) ReferenceRepo(ctx context.Context, target Target) (string, error) {
 	var name string
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(
-   (SELECT repo FROM chat_settings WHERE instance=?1 AND session=?2),
-   (SELECT MIN(repo) FROM subscriptions WHERE instance=?1 AND session=?2 HAVING COUNT(DISTINCT repo)=1),'')`, target.Instance, target.Session).Scan(&name)
+	err := s.db.WithContext(ctx).Raw(referenceRepoSQL, target.Instance, target.Session, target.Instance, target.Session).Row().Scan(&name)
 	return name, err
+}
+
+// upsertDefaultRepo 更新默认仓库并保留自动卡片开关，可在订阅事务内使用。
+//
+// 参数：
+//   - db：已绑定上下文的受管连接或现有事务。
+//   - target：会话所属的适配器实例及会话地址。
+//   - repo：规范化的 owner/repo 仓库名。
+//
+// 写入失败时返回错误。
+func upsertDefaultRepo(db *gorm.DB, target Target, repo string) error {
+	settings := chatSettings{Target: target, Repo: &repo}
+	return db.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: colInstance}, {Name: colSession}},
+		DoUpdates: clause.AssignmentColumns([]string{colRepo}),
+	}).Create(&settings).Error
 }

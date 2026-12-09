@@ -2,19 +2,16 @@ package store
 
 import (
 	"context"
-	"database/sql"
-	"errors"
+	_ "embed"
 	"time"
 
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// Subscription 按会话和规范化筛选条件区分；Since 是该订阅下次轮询包含的起始 Unix 秒。
-type Subscription struct {
-	Target
-	subscription.Filter
-	Since int64
-}
+//go:embed sql/reset_poll_cursors.sql
+var resetPollCursorsSQL string
 
 // Subscribe 在一个事务中建立订阅并设置默认仓库。订阅已存在时不重置其轮询游标。
 //
@@ -25,20 +22,20 @@ type Subscription struct {
 //
 // 成功时返回是否新增订阅；写入或提交失败时返回 false 和错误。
 func (s *Store) Subscribe(ctx context.Context, target Target, filter subscription.Filter) (bool, error) {
-	var changed int64
-	err := s.transaction(ctx, func(tx *sql.Tx) error {
-		result, err := tx.ExecContext(ctx, `INSERT INTO subscriptions(instance,session,repo,branch,events,since)
- VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING`, target.Instance, target.Session, filter.Repo, filter.Branch, filter.Events, time.Now().Unix()+1)
-		if err != nil {
+	var changed bool
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		sub := Subscription{Target: target, Filter: filter, Since: time.Now().Unix() + 1}
+		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&sub)
+		if result.Error != nil {
+			return result.Error
+		}
+		if err := upsertDefaultRepo(tx, target, filter.Repo); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, upsertDefaultRepo, target.Instance, target.Session, filter.Repo); err != nil {
-			return err
-		}
-		changed, err = result.RowsAffected()
-		return err
+		changed = result.RowsAffected != 0
+		return nil
 	})
-	return err == nil && changed != 0, err
+	return err == nil && changed, err
 }
 
 // Unsubscribe 删除指定会话中的订阅，不影响其他会话。
@@ -50,17 +47,14 @@ func (s *Store) Subscribe(ctx context.Context, target Target, filter subscriptio
 //
 // 返回实际删除的记录数；删除或读取受影响行数失败时返回错误。
 func (s *Store) Unsubscribe(ctx context.Context, target Target, filter *subscription.Filter) (int64, error) {
-	conditions := "instance=? AND session=?"
-	values := []any{target.Instance, target.Session}
+	conditions := target.conditions()
 	if filter != nil {
-		conditions += " AND repo=? AND branch=? AND events=?"
-		values = append(values, filter.Repo, filter.Branch, filter.Events)
+		conditions[colRepo] = filter.Repo
+		conditions[colBranch] = filter.Branch
+		conditions[colEvents] = filter.Events
 	}
-	res, err := s.db.ExecContext(ctx, "DELETE FROM subscriptions WHERE "+conditions, values...)
-	if err != nil {
-		return 0, err
-	}
-	return res.RowsAffected()
+	result := s.db.WithContext(ctx).Where(conditions).Delete(&Subscription{})
+	return result.RowsAffected, result.Error
 }
 
 // ForChat 列出指定适配器实例和会话下的订阅。
@@ -71,7 +65,7 @@ func (s *Store) Unsubscribe(ctx context.Context, target Target, filter *subscrip
 //
 // 返回该会话的订阅列表；读取失败时返回错误。
 func (s *Store) ForChat(ctx context.Context, target Target) ([]Subscription, error) {
-	return s.subscriptions(ctx, " WHERE instance=? AND session=?", target.Instance, target.Session)
+	return findSubscriptions(s.db.WithContext(ctx).Where(target.conditions()))
 }
 
 // ForRepository 列出仓库的 Webhook 订阅，包含暂时无法投递的旧会话，以便为其保存待发消息。
@@ -82,7 +76,7 @@ func (s *Store) ForChat(ctx context.Context, target Target) ([]Subscription, err
 //
 // 返回该仓库的订阅列表；读取失败时返回错误。
 func (s *Store) ForRepository(ctx context.Context, repo string) ([]Subscription, error) {
-	return s.subscriptions(ctx, " WHERE repo=?", repo)
+	return findSubscriptions(s.db.WithContext(ctx).Where(map[string]any{colRepo: repo}))
 }
 
 // ForPolling 列出允许轮询的订阅。跳过无法确认目标的旧会话，同一仓库的结果相邻，便于合并查询。
@@ -92,32 +86,22 @@ func (s *Store) ForRepository(ctx context.Context, repo string) ([]Subscription,
 //
 // 返回按仓库分组排列的订阅列表；读取失败时返回错误。
 func (s *Store) ForPolling(ctx context.Context) ([]Subscription, error) {
-	return s.subscriptions(ctx, " WHERE session NOT LIKE ?", legacySessionPrefix+"%")
+	return findSubscriptions(s.db.WithContext(ctx).Where(activeSessions()))
 }
 
-// subscriptions 按指定条件读取订阅，并按仓库、分支、事件和目标会话排序。
+// findSubscriptions 读取匹配的订阅，按仓库、分支、事件和目标会话排序。
 //
 // 参数：
-//   - ctx：控制本次数据库操作的取消与期限。
-//   - where：本包提供的固定 WHERE 子句，不接受用户输入。
-//   - args：与子句占位符顺序一致的绑定值。
+//   - db：已指定上下文和筛选条件的查询。
 //
-// 返回匹配的订阅；读取或关闭查询结果失败时返回错误。
-func (s *Store) subscriptions(ctx context.Context, where string, args ...any) (out []Subscription, err error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT instance,session,repo,branch,events,since FROM subscriptions"+where+
-		" ORDER BY repo,branch,events,instance,session", args...)
-	if err != nil {
-		return nil, err
+// 返回匹配的订阅；读取失败时返回错误。
+func findSubscriptions(db *gorm.DB) ([]Subscription, error) {
+	var out []Subscription
+	for _, name := range []string{colRepo, colBranch, colEvents, colInstance, colSession} {
+		db = db.Order(clause.OrderByColumn{Column: clause.Column{Name: name}})
 	}
-	defer func() { err = errors.Join(err, rows.Close()) }()
-	for rows.Next() {
-		var sub Subscription
-		if err := rows.Scan(&sub.Instance, &sub.Session, &sub.Repo, &sub.Branch, &sub.Events, &sub.Since); err != nil {
-			return nil, err
-		}
-		out = append(out, sub)
-	}
-	return out, rows.Err()
+	err := db.Find(&out).Error
+	return out, err
 }
 
 // Advance 仅当数据库中的游标仍等于本次轮询读到的值时更新它。调用方应在该订阅查询和投递均成功后调用。
@@ -129,10 +113,12 @@ func (s *Store) subscriptions(ctx context.Context, where string, args ...any) (o
 //
 // 游标已变化时不写入，返回 nil；更新失败时返回数据库错误。
 func (s *Store) Advance(ctx context.Context, sub Subscription, cutoff int64) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE subscriptions SET since=?
-  WHERE instance=? AND session=? AND repo=? AND branch=? AND events=? AND since=?`,
-		cutoff, sub.Instance, sub.Session, sub.Repo, sub.Branch, sub.Events, sub.Since)
-	return err
+	conditions := sub.Target.conditions()
+	conditions[colRepo] = sub.Repo
+	conditions[colBranch] = sub.Branch
+	conditions[colEvents] = sub.Events
+	conditions[colSince] = sub.Since
+	return s.db.WithContext(ctx).Model(&Subscription{}).Where(conditions).UpdateColumn(colSince, cutoff).Error
 }
 
 // RecordMode 记录当前通知模式。从 Webhook 切回轮询时，重置可投递订阅的游标，避免回放此前的事件。
@@ -143,15 +129,16 @@ func (s *Store) Advance(ctx context.Context, sub Subscription, cutoff int64) err
 //
 // 模式与游标在同一事务中更新；写入或提交失败时返回错误。
 func (s *Store) RecordMode(ctx context.Context, webhook bool) error {
-	return s.transaction(ctx, func(tx *sql.Tx) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if !webhook {
-			if _, err := tx.ExecContext(ctx, `UPDATE subscriptions SET since=?
-   WHERE session NOT LIKE ? AND EXISTS(SELECT 1 FROM notification_mode WHERE webhook=1)`, time.Now().Unix()+1, legacySessionPrefix+"%"); err != nil {
+			if err := tx.Exec(resetPollCursorsSQL, time.Now().Unix()+1, legacySessionPrefix+"%").Error; err != nil {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO notification_mode(id,webhook) VALUES(1,?)
-  ON CONFLICT(id) DO UPDATE SET webhook=excluded.webhook`, webhook)
-		return err
+		mode := notificationMode{ID: 1, Webhook: webhook}
+		return tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: colID}},
+			DoUpdates: clause.AssignmentColumns([]string{colWebhook}),
+		}).Create(&mode).Error
 	})
 }
