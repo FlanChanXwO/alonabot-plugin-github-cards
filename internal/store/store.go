@@ -24,8 +24,8 @@ var shared = Store{session: gorm.Session{
 	Logger:                 logger.Default.LogMode(logger.Silent),
 }}
 
-// Shared 返回用于访问当前 SDK 会话数据库的存储对象。
-func Shared() *Store { return &shared }
+// Current 返回用于访问当前 SDK 会话数据库的存储对象。
+func Current() *Store { return &shared }
 
 // database 获取当前 SDK 会话复用的 GORM 连接，并绑定调用上下文。
 //

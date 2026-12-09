@@ -19,8 +19,8 @@ type Client struct {
 
 var shared Client
 
-// Shared 返回进程内复用的 GitHub 客户端对象。
-func Shared() *Client { return &shared }
+// Current 返回进程内复用的 GitHub 客户端对象。
+func Current() *Client { return &shared }
 
 // Initialize 为本次启动配置进程内共享的 GitHub 客户端。
 //

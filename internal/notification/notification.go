@@ -23,7 +23,7 @@ type dispatcher struct {
 }
 
 // background 保存当前插件进程的轮询和投递状态。
-var background = dispatcher{api: github.Shared(), data: store.Shared()}
+var background = dispatcher{api: github.Current(), data: store.Current()}
 
 // Initialize 按启动配置重置通知任务的首轮执行点。
 //
