@@ -6,32 +6,32 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	gh "github.com/google/go-github/v93/github"
 )
 
-// Client 复用同一个 GitHub 客户端及其可选访问令牌。
-type Client struct {
-	api *gh.Client
-}
+// client 保存插件进程当前使用的 GitHub 客户端。
+var client atomic.Pointer[gh.Client]
 
-// NewClient 创建用于查询 GitHub REST API 的客户端。
+// Initialize 为本次启动配置进程内共享的 GitHub 客户端。
 //
 // 参数：
 //   - token：GitHub 访问令牌；空字符串表示匿名访问。
 //
-// 返回：客户端；初始化失败时返回 nil 和错误。
-func NewClient(token string) (*Client, error) {
+// 创建客户端失败时返回错误。
+func Initialize(token string) error {
 	var options []gh.ClientOptionsFunc
 	if token != "" {
 		options = append(options, gh.WithAuthToken(token))
 	}
 	api, err := gh.NewClient(options...)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return &Client{api: api}, nil
+	client.Store(api)
+	return nil
 }
 
 var repoName = regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$`)
@@ -53,12 +53,12 @@ func ValidRepoName(name string) bool { return repoName.MatchString(name) }
 //   - name：待验证的 owner/repo。
 //
 // 返回：小写的完整仓库名；名称格式无效、请求失败或仓库私有时返回空字符串和错误。
-func (c *Client) PublicRepo(ctx context.Context, name string) (string, error) {
+func PublicRepo(ctx context.Context, name string) (string, error) {
 	if !ValidRepoName(name) {
 		return "", fmt.Errorf("invalid repository: %q", name)
 	}
 	owner, repo, _ := strings.Cut(name, "/")
-	data, _, err := c.api.Repositories.Get(ctx, owner, repo)
+	data, _, err := client.Load().Repositories.Get(ctx, owner, repo)
 	if err != nil {
 		return "", err
 	}
@@ -69,7 +69,7 @@ func (c *Client) PublicRepo(ctx context.Context, name string) (string, error) {
 }
 
 // Issue 按编号查询指定仓库的议题。
-// 本方法不检查仓库可见性；用于聊天时先调用 [Client.PublicRepo]。
+// 本方法不检查仓库可见性；用于聊天时先调用 [PublicRepo]。
 //
 // 参数：
 //   - ctx：控制请求的取消和超时。
@@ -78,13 +78,13 @@ func (c *Client) PublicRepo(ctx context.Context, name string) (string, error) {
 //   - number：仓库内的议题编号。
 //
 // 返回：GitHub 返回的议题；请求失败时原样返回错误。
-func (c *Client) Issue(ctx context.Context, owner, repo string, number int) (*gh.Issue, error) {
-	item, _, err := c.api.Issues.Get(ctx, owner, repo, number)
+func Issue(ctx context.Context, owner, repo string, number int) (*gh.Issue, error) {
+	item, _, err := client.Load().Issues.Get(ctx, owner, repo, number)
 	return item, err
 }
 
 // PullRequest 调用 GitHub API 查询指定的拉取请求。
-// 此方法不检查仓库是否公开；如果只允许查询公开仓库，先调用 [Client.PublicRepo]。
+// 此方法不检查仓库是否公开；如果只允许查询公开仓库，先调用 [PublicRepo]。
 //
 // 参数：
 //   - ctx：控制请求的取消和超时。
@@ -93,13 +93,13 @@ func (c *Client) Issue(ctx context.Context, owner, repo string, number int) (*gh
 //   - number：拉取请求编号，例如 #42 传入 42。
 //
 // 成功时返回 *gh.PullRequest；请求失败时原样返回错误。
-func (c *Client) PullRequest(ctx context.Context, owner, repo string, number int) (*gh.PullRequest, error) {
-	item, _, err := c.api.PullRequests.Get(ctx, owner, repo, number)
+func PullRequest(ctx context.Context, owner, repo string, number int) (*gh.PullRequest, error) {
+	item, _, err := client.Load().PullRequests.Get(ctx, owner, repo, number)
 	return item, err
 }
 
 // Readme 获取并解码仓库默认分支的 README。
-// 本方法不检查仓库可见性；用于聊天时先调用 [Client.PublicRepo]。
+// 本方法不检查仓库可见性；用于聊天时先调用 [PublicRepo]。
 //
 // 参数：
 //   - ctx：控制请求的取消和超时。
@@ -107,8 +107,8 @@ func (c *Client) PullRequest(ctx context.Context, owner, repo string, number int
 //   - repo：仓库名，不含 owner。
 //
 // 返回：README 原文；请求或解码失败时返回错误。
-func (c *Client) Readme(ctx context.Context, owner, repo string) (string, error) {
-	content, _, err := c.api.Repositories.GetReadme(ctx, owner, repo, nil)
+func Readme(ctx context.Context, owner, repo string) (string, error) {
+	content, _, err := client.Load().Repositories.GetReadme(ctx, owner, repo, nil)
 	if err != nil {
 		return "", err
 	}
@@ -130,8 +130,8 @@ type RateLimit struct {
 //   - ctx：控制请求的取消和超时。
 //
 // 返回：各类别的余量、上限和重置时间；请求失败时返回 nil 和错误。
-func (c *Client) RateLimits(ctx context.Context) ([]RateLimit, error) {
-	limits, _, err := c.api.RateLimit.Get(ctx)
+func RateLimits(ctx context.Context) ([]RateLimit, error) {
+	limits, _, err := client.Load().RateLimit.Get(ctx)
 	if err != nil {
 		return nil, err
 	}

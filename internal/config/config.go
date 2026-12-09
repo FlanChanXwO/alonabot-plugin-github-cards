@@ -3,6 +3,7 @@ package config
 
 import (
 	"errors"
+	"sync/atomic"
 	"time"
 
 	sdkconfig "github.com/AlonaBot/AlonaBot/sdk/config"
@@ -40,3 +41,15 @@ func Load(values sdkconfig.Values) (Config, error) {
 	cfg.PollInterval = time.Duration(minutes) * time.Minute
 	return cfg, nil
 }
+
+// current 保存本次插件启动后使用的只读配置。
+var current atomic.Pointer[Config]
+
+// Publish 保存启动时已校验的配置。
+//
+// 参数：
+//   - cfg：本次插件启动的配置。
+func Publish(cfg Config) { current.Store(&cfg) }
+
+// Current 返回当前插件进程的启动配置。
+func Current() Config { return *current.Load() }

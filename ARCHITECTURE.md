@@ -2,7 +2,7 @@
 
 本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。This page owns entry points, dependency direction and state ownership.
 
-进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边都只接受 SDK 插件对象，直接取得 `internal/service` 为该实例保留的共享服务。客户端和存储在 `OnStart` 初始化；后台轮询以本次启动时间计算首轮执行点，不占用其他生命周期回调。不同实例不共用客户端、配置或数据库连接。
+进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边的 `Register` 都只接收 SDK 插件对象。GitHub 客户端由 `internal/github` 在 `OnStart` 初始化并供整个插件进程共用；数据库操作通过 `internal/store` 复用 SDK 为当前会话缓存的 GORM 连接。插件以独立进程运行；如以内嵌方式启动，同进程不允许另一实例同时覆盖共享客户端或配置。
 
 | 包 | 职责 |
 | --- | --- |
@@ -17,7 +17,7 @@
 
 路由优先用位置参数绑定；单参数直接使用参数类型，不用只包一项的结构体。不用兜底 Raw 处理器来实现普通命令。自动预览由 SDK 的正则路由先匹配链接，再用规则检查会话触发词和开关。匹配且启用时 Core 将消息标记为已匹配命令；关闭或不满足触发词时不标记。
 
-受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包在同一连接上使用 GORM，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
+受管 SQLite 的 chat_settings、subscriptions、deliveries、webhook_queue 和 notification_mode 表及 v1 迁移保持原状；v2 只更新会话键。Core 持有数据库连接生命周期；存储包通过 SDK 的 `gormdb.Open` 取得当前会话复用的 GORM 连接，不自动建表。迁移 SQL 放在 `internal/store/migrations/`，保留的跨表查询和原子更新放在 `internal/store/sql/`。轮询与 Webhook 投递共享实例内互斥锁。
 
 The internal package owns its business state and external effects; Core owns managed storage and scheduling lifecycles. Plugin identity and configuration semantics are unchanged. Schema v2 rewrites instance-scoped chat keys; destinations without a known type stay paused, not guessed.
 

@@ -14,11 +14,15 @@ import (
 //   - id：同一会话内用于识别这次通知的去重键。
 //
 // 返回是否已登记；查询去重记录失败时返回错误。
-func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, error) {
+func Delivered(ctx context.Context, target Target, id string) (bool, error) {
+	db, err := database(ctx)
+	if err != nil {
+		return false, err
+	}
 	var count int64
 	conditions := target.conditions()
 	conditions[colID] = id
-	err := s.db.WithContext(ctx).Model(&deliveryRecord{}).Where(conditions).Count(&count).Error
+	err = db.Model(&deliveryRecord{}).Where(conditions).Count(&count).Error
 	return count != 0, err
 }
 
@@ -30,8 +34,12 @@ func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, 
 //   - id：同一会话内用于识别这次通知的去重键。
 //
 // 写入失败时返回错误，包括重复插入已有去重键。
-func (s *Store) RecordDelivery(ctx context.Context, target Target, id string) error {
-	return s.db.WithContext(ctx).Create(&deliveryRecord{Target: target, ID: id}).Error
+func RecordDelivery(ctx context.Context, target Target, id string) error {
+	db, err := database(ctx)
+	if err != nil {
+		return err
+	}
+	return db.Create(&deliveryRecord{Target: target, ID: id}).Error
 }
 
 // EnqueueWebhook 在一个事务中为所有匹配的会话登记待投递消息。重复入队仅清除失败标记，不覆盖原正文或投递号。
@@ -44,8 +52,12 @@ func (s *Store) RecordDelivery(ctx context.Context, target Target, id string) er
 //   - text：入队时已生成的通知正文。
 //
 // 入队或提交失败时返回错误，整批目标不会部分入队。
-func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
-	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+func EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
+	db, err := database(ctx)
+	if err != nil {
+		return err
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
 		for _, target := range targets {
 			item := QueuedWebhook{Target: target, ID: id, Delivery: delivery, Text: text}
 			if err := tx.Clauses(clause.OnConflict{
@@ -65,9 +77,12 @@ func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delive
 //   - ctx：控制本次数据库操作的取消与期限。
 //
 // 返回待投递消息；读取或关闭查询结果失败时返回错误。
-func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
-	err = s.db.WithContext(ctx).
-		Where(map[string]any{colFailed: false}).
+func PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
+	db, err := database(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = db.Where(map[string]any{colFailed: false}).
 		Where(activeSessions()).
 		Order(clause.OrderByColumn{Column: clause.Column{Name: colRowID}}).
 		Find(&items).Error
@@ -82,10 +97,14 @@ func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err
 //   - failed：投递是否失败。
 //
 // 更新或删除队列项失败时返回错误。
-func (s *Store) FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
+func FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
+	db, err := database(ctx)
+	if err != nil {
+		return err
+	}
 	conditions := item.Target.conditions()
 	conditions[colID] = item.ID
-	query := s.db.WithContext(ctx).Where(conditions)
+	query := db.Where(conditions)
 	if failed {
 		return query.Model(&QueuedWebhook{}).UpdateColumn(colFailed, true).Error
 	}

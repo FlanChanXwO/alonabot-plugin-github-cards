@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -15,18 +15,13 @@ const (
 	linkTriggerConfig = "github_link_trigger"
 )
 
-// Handler 为当前会话提供 GitHub 自动卡片响应。
-type Handler struct {
-	Services *service.Services // 复用当前插件实例的共享服务。
-}
-
 // AllowCard 保留按会话生效的触发词和自动卡片开关。关闭时不让正则路由消费消息。
 //
 // 参数：
 //   - c：提供当前会话、文本和生效的插件配置。
 //
 // 返回是否发送卡片；读取开关失败时返回错误。
-func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
+func AllowCard(c *sdk.RuleContext) (bool, error) {
 	for _, word := range c.Config().Strings(linkTriggerConfig) {
 		if word == "" {
 			continue
@@ -36,7 +31,7 @@ func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 			return false, err
 		}
 		if matched {
-			return h.Services.Store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, h.Services.Config.AutoResolveLinks)
+			return store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
 		}
 	}
 	return false, nil
@@ -48,7 +43,7 @@ func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 //   - c：提供 SDK 的链接捕获组和当前会话的发送接口。
 //
 // 发送失败时返回错误。
-func (h *Handler) Card(c *sdk.RegexContext) error {
+func Card(c *sdk.RegexContext) error {
 	_, err := c.Send(render.Card(strings.TrimRight(c.Match()[1], ".")))
 	return err
 }

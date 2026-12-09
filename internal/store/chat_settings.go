@@ -20,9 +20,13 @@ var referenceRepoSQL string
 //   - fallback：插件配置中的自动卡片开关。
 //
 // 返回当前是否启用自动卡片；读取设置失败时返回错误。
-func (s *Store) AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) {
+func AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) {
+	db, err := database(ctx)
+	if err != nil {
+		return false, err
+	}
 	var settings chatSettings
-	err := s.db.WithContext(ctx).Select(colAuto).Where(target.conditions()).Take(&settings).Error
+	err = db.Select(colAuto).Where(target.conditions()).Take(&settings).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return false, err
 	}
@@ -40,9 +44,13 @@ func (s *Store) AutoLinks(ctx context.Context, target Target, fallback bool) (bo
 //   - enabled：该会话是否启用自动卡片。
 //
 // 保存设置失败时返回错误。
-func (s *Store) SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
+func SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
+	db, err := database(ctx)
+	if err != nil {
+		return err
+	}
 	settings := chatSettings{Target: target, Auto: &enabled}
-	return s.db.WithContext(ctx).Clauses(clause.OnConflict{
+	return db.Clauses(clause.OnConflict{
 		Columns:   []clause.Column{{Name: colInstance}, {Name: colSession}},
 		DoUpdates: clause.AssignmentColumns([]string{colAuto}),
 	}).Create(&settings).Error
@@ -55,9 +63,13 @@ func (s *Store) SetAutoLinks(ctx context.Context, target Target, enabled bool) e
 //   - target：会话所属的适配器实例及会话地址。
 //
 // 返回仓库名及是否已设置；查询失败时返回错误。
-func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err error) {
+func DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err error) {
+	db, err := database(ctx)
+	if err != nil {
+		return "", false, err
+	}
 	var settings chatSettings
-	err = s.db.WithContext(ctx).Select(colRepo).Where(target.conditions()).Take(&settings).Error
+	err = db.Select(colRepo).Where(target.conditions()).Take(&settings).Error
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return "", false, err
 	}
@@ -75,8 +87,12 @@ func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok
 //   - repo：规范化的 owner/repo 仓库名。
 //
 // 保存默认仓库失败时返回错误。
-func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) error {
-	return upsertDefaultRepo(s.db.WithContext(ctx), target, repo)
+func SetDefaultRepo(ctx context.Context, target Target, repo string) error {
+	db, err := database(ctx)
+	if err != nil {
+		return err
+	}
+	return upsertDefaultRepo(db, target, repo)
 }
 
 // ReferenceRepo 为省略仓库名的 Issue 或 PR 编号确定归属。优先使用默认仓库，其次使用该会话唯一订阅的仓库。
@@ -86,9 +102,13 @@ func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) 
 //   - target：会话所属的适配器实例及会话地址。
 //
 // 返回仓库名；无法确定时返回空串，查询失败时返回错误。
-func (s *Store) ReferenceRepo(ctx context.Context, target Target) (string, error) {
+func ReferenceRepo(ctx context.Context, target Target) (string, error) {
+	db, err := database(ctx)
+	if err != nil {
+		return "", err
+	}
 	var name string
-	err := s.db.WithContext(ctx).Raw(referenceRepoSQL, target.Instance, target.Session, target.Instance, target.Session).Row().Scan(&name)
+	err = db.Raw(referenceRepoSQL, target.Instance, target.Session, target.Instance, target.Session).Row().Scan(&name)
 	return name, err
 }
 

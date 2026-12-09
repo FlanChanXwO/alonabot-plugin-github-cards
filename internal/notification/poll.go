@@ -10,7 +10,8 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
+	ghapi "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -31,24 +32,19 @@ func (h *dispatcher) poll(c *sdk.TaskContext) error {
 	}
 	defer h.polls.Unlock()
 	if !h.modeRecorded {
-		if err := h.services.Store.RecordMode(c, h.services.Config.WebhookEnabled); err != nil {
+		if err := store.RecordMode(c, config.Current().WebhookEnabled); err != nil {
 			return err
 		}
 		h.modeRecorded = true
 	}
-	if h.services.Config.WebhookEnabled {
+	if config.Current().WebhookEnabled {
 		return nil
-	}
-	// 以本轮启动时间为基准，不占用 SDK 的额外生命周期回调。
-	if startedAt := h.services.StartedAt; !h.startedAt.Equal(startedAt) {
-		h.startedAt = startedAt
-		h.nextPoll = startedAt.Add(h.services.Config.PollInterval - pollJobInterval)
 	}
 	now := time.Now()
 	if now.Before(h.nextPoll) {
 		return nil
 	}
-	h.nextPoll = now.Add(h.services.Config.PollInterval - pollingTickAllowance)
+	h.nextPoll = now.Add(config.Current().PollInterval - pollingTickAllowance)
 	return h.pollUpdates(c, now.Unix())
 }
 
@@ -60,7 +56,7 @@ func (h *dispatcher) poll(c *sdk.TaskContext) error {
 //
 // 返回读取订阅的错误，或各仓库错误的合并结果。
 func (h *dispatcher) pollUpdates(ctx context.Context, cutoff int64) error {
-	subs, err := h.services.Store.ForPolling(ctx)
+	subs, err := store.ForPolling(ctx)
 	if err != nil {
 		return err
 	}
@@ -91,7 +87,7 @@ func (h *dispatcher) pollUpdates(ctx context.Context, cutoff int64) error {
 func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
 	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].Repo
-	if _, err := h.services.API.PublicRepo(ctx, repo); err != nil {
+	if _, err := ghapi.PublicRepo(ctx, repo); err != nil {
 		return err
 	}
 	owner, name, _ := strings.Cut(repo, "/")
@@ -112,23 +108,23 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 		}
 	}
 	// 2. 每种来源只请求一次，分别保留其结果和错误。
-	var repoItems []github.Update
+	var repoItems []ghapi.Update
 	var issueErr, releaseErr error
 	if base.needed["issues"] || base.needed["prs"] {
-		repoItems, issueErr = h.services.API.IssuesSince(ctx, owner, name, base.since)
+		repoItems, issueErr = ghapi.IssuesSince(ctx, owner, name, base.since)
 	}
 	if base.needed["releases"] {
-		releases, err := h.services.API.ReleasesSince(ctx, owner, name, base.since)
+		releases, err := ghapi.ReleasesSince(ctx, owner, name, base.since)
 		releaseErr = err
 		repoItems = append(repoItems, releases...)
 	}
 	type branchResult struct {
-		updates []github.Update
+		updates []ghapi.Update
 		err     error
 	}
 	commits := map[string]branchResult{}
 	for branch, since := range branches {
-		items, err := h.services.API.CommitsSince(ctx, owner, name, branch, since)
+		items, err := ghapi.CommitsSince(ctx, owner, name, branch, since)
 		commits[branch] = branchResult{items, err}
 	}
 	// 3. 按各订阅自己的游标与筛选条件投递；保留失败来源的游标供下轮继续。
@@ -150,7 +146,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 			prior = errors.Join(prior, result.err)
 			items = append(items, result.updates...)
 		}
-		slices.SortStableFunc(items, func(a, b github.Update) int {
+		slices.SortStableFunc(items, func(a, b ghapi.Update) int {
 			if a.At < b.At {
 				return -1
 			}
@@ -171,7 +167,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 			errs = append(errs, prior)
 			continue
 		}
-		if err := h.services.Store.Advance(ctx, sub, cutoff); err != nil {
+		if err := store.Advance(ctx, sub, cutoff); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -186,7 +182,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 //   - item：GitHub 返回的更新记录。
 //
 // 返回通知文本；不支持的更新类型返回空串。
-func updateText(ctx context.Context, repo string, item github.Update) string {
+func updateText(ctx context.Context, repo string, item ghapi.Update) string {
 	switch item.Kind {
 	case "issues", "prs":
 		label := "Issue"

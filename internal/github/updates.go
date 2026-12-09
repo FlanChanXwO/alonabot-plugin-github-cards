@@ -35,11 +35,12 @@ type Update struct {
 //   - since：轮询起点，单位为 Unix 秒。
 //
 // 返回：包含起点在内的更新；某页请求失败时返回此前已读的更新和错误。
-func (c *Client) IssuesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
+func IssuesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
+	api := client.Load()
 	opts := &gh.IssueListByRepoOptions{State: "all", Sort: "created", Direction: "desc", Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: updatesPerPage}}
 	var out []Update
 	for {
-		items, resp, err := c.api.Issues.ListByRepo(ctx, owner, repo, opts)
+		items, resp, err := api.Issues.ListByRepo(ctx, owner, repo, opts)
 		if err != nil {
 			return out, err
 		}
@@ -75,11 +76,12 @@ func (c *Client) IssuesSince(ctx context.Context, owner, repo string, since int6
 //   - since：轮询起点，单位为 Unix 秒。
 //
 // 返回：已读的提交；空仓库的 409 响应不算错误，其他分页失败返回已读提交和错误。
-func (c *Client) CommitsSince(ctx context.Context, owner, repo, branch string, since int64) ([]Update, error) {
+func CommitsSince(ctx context.Context, owner, repo, branch string, since int64) ([]Update, error) {
+	api := client.Load()
 	opts := &gh.CommitsListOptions{SHA: branch, Since: time.Unix(since-1, 0).UTC(), ListOptions: gh.ListOptions{PerPage: updatesPerPage}}
 	var out []Update
 	for {
-		items, resp, err := c.api.Repositories.ListCommits(ctx, owner, repo, opts)
+		items, resp, err := api.Repositories.ListCommits(ctx, owner, repo, opts)
 		// 空仓库没有提交；GitHub 在此接口用 409 而不是空列表表示。
 		if resp != nil && resp.StatusCode == http.StatusConflict {
 			return out, nil
@@ -112,11 +114,12 @@ func (c *Client) CommitsSince(ctx context.Context, owner, repo, branch string, s
 //   - since：轮询起点，单位为 Unix 秒。
 //
 // 返回：包含起点在内的发布记录；某页请求失败时返回此前已读的记录和错误。
-func (c *Client) ReleasesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
+func ReleasesSince(ctx context.Context, owner, repo string, since int64) ([]Update, error) {
+	api := client.Load()
 	opts := &gh.ListOptions{PerPage: updatesPerPage}
 	var out []Update
 	for {
-		items, resp, err := c.api.Repositories.ListReleases(ctx, owner, repo, opts)
+		items, resp, err := api.Repositories.ListReleases(ctx, owner, repo, opts)
 		if err != nil {
 			return out, err
 		}

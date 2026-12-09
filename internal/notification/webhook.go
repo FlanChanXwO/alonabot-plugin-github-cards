@@ -12,6 +12,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 	"github.com/google/go-github/v93/github"
@@ -99,7 +100,7 @@ type webhookEvent struct {
 //
 // 成功时返回校验过的请求体和 true；拒绝时返回 nil 和 false。
 func (h *dispatcher) signedWebhookBody(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	if !h.services.Config.WebhookEnabled {
+	if !config.Current().WebhookEnabled {
 		http.NotFound(w, r)
 		return nil, false
 	}
@@ -108,7 +109,7 @@ func (h *dispatcher) signedWebhookBody(w http.ResponseWriter, r *http.Request) (
 		return nil, false
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, webhookMaxBodyBytes)
-	body, err := github.ValidatePayload(r, []byte(h.services.Config.WebhookSecret))
+	body, err := github.ValidatePayload(r, []byte(config.Current().WebhookSecret))
 	if err != nil {
 		http.Error(w, "invalid signature", http.StatusUnauthorized)
 		return nil, false
@@ -167,7 +168,7 @@ func readWebhookEvent(w http.ResponseWriter, r *http.Request, body []byte) (webh
 //   - event：已解析且属于公开仓库的事件。
 func (h *dispatcher) queueWebhookEvent(w http.ResponseWriter, r *http.Request, event webhookEvent) {
 	repo := strings.ToLower(event.payload.Repository.GetFullName())
-	subs, err := h.services.Store.ForRepository(r.Context(), repo)
+	subs, err := store.ForRepository(r.Context(), repo)
 	if err != nil {
 		slog.Error("read GitHub webhook subscriptions", "error", err)
 		http.Error(w, "subscription lookup failed", http.StatusInternalServerError)
@@ -263,7 +264,7 @@ func (h *dispatcher) enqueueWebhook(r *http.Request, subs []store.Subscription, 
 			targets = append(targets, sub.Target)
 		}
 	}
-	return h.services.Store.EnqueueWebhook(ctx, targets, id, delivery, text)
+	return store.EnqueueWebhook(ctx, targets, id, delivery, text)
 }
 
 // deliverWebhook 串行投递已入队的 Webhook，不与轮询同时修改投递状态。
@@ -273,7 +274,7 @@ func (h *dispatcher) enqueueWebhook(r *http.Request, subs []store.Subscription, 
 //
 // 返回读取队列失败或本轮投递及写回错误；没有工作时返回 nil。
 func (h *dispatcher) deliverWebhook(c *sdk.TaskContext) error {
-	if !h.services.Config.WebhookEnabled {
+	if !config.Current().WebhookEnabled {
 		return nil
 	}
 	if !h.polls.TryLock() {
@@ -281,12 +282,12 @@ func (h *dispatcher) deliverWebhook(c *sdk.TaskContext) error {
 	}
 	defer h.polls.Unlock()
 	if !h.modeRecorded {
-		if err := h.services.Store.RecordMode(c, h.services.Config.WebhookEnabled); err != nil {
+		if err := store.RecordMode(c, config.Current().WebhookEnabled); err != nil {
 			return err
 		}
 		h.modeRecorded = true
 	}
-	items, err := h.services.Store.PendingWebhooks(c)
+	items, err := store.PendingWebhooks(c)
 	if err != nil {
 		return err
 	}
@@ -296,7 +297,7 @@ func (h *dispatcher) deliverWebhook(c *sdk.TaskContext) error {
 			break
 		}
 		sendErr := h.notify(c, item.Target, item.ID, item.Text)
-		writeErr := h.services.Store.FinishWebhook(context.WithoutCancel(c), item, sendErr != nil)
+		writeErr := store.FinishWebhook(context.WithoutCancel(c), item, sendErr != nil)
 		if err := errors.Join(sendErr, writeErr); err != nil {
 			problems = append(problems, fmt.Errorf("deliver GitHub webhook %s: %w", item.Delivery, err))
 		}

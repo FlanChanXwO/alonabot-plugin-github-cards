@@ -1,6 +1,6 @@
 // Package store 管理 GitHub Cards 的受管 SQLite 数据：会话设置、订阅、轮询游标及 Webhook 投递记录。
 //
-// [RegisterMigrations] 声明建表与旧地址迁移，启动后通过 [Open] 取得当前实例的 [Store]。
+// [RegisterMigrations] 声明迁移；读写直接复用 SDK 在当前会话管理的 GORM 连接。
 package store
 
 import (
@@ -8,38 +8,28 @@ import (
 	_ "embed"
 	"fmt"
 
-	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
-	"github.com/libtnb/sqlite"
+	"github.com/AlonaBot/AlonaBot/sdk/gormdb"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 	"gorm.io/gorm/logger"
 )
 
-// Store 访问当前插件实例的持久状态。数据库连接由 Core 托管，不在插件内关闭。
-type Store struct {
-	db *gorm.DB
-}
-
-// Open 取得当前插件实例已完成迁移的受管 SQLite 连接。连接的生命周期由 Core 管理。
+// database 获取当前 SDK 会话复用的 GORM 连接，并绑定调用上下文。
 //
 // 参数：
-//   - ctx：SDK 提供的插件上下文，用于定位当前实例的数据库。
+//   - ctx：SDK 启动或处理器上下文，决定要访问的数据库。
 //
-// 返回访问该数据库的 Store；无法取得受管连接时返回错误。
-func Open(ctx context.Context) (*Store, error) {
-	db, err := sqlitedb.Open(ctx)
+// 返回可执行查询的 GORM 会话；无法打开 SDK 托管连接时返回错误。
+func database(ctx context.Context) (*gorm.DB, error) {
+	db, err := gormdb.Open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	orm, err := gorm.Open(sqlite.New(sqlite.Config{Conn: db}), &gorm.Config{
-		SkipDefaultTransaction: true,                                  // 多步写入在调用处显式开启事务。
-		DisableAutomaticPing:   true,                                  // SDK 打开时已检查连接。
-		Logger:                 logger.Default.LogMode(logger.Silent), // 错误交由调用方记录。
-	})
-	if err != nil {
-		return nil, fmt.Errorf("initialize GitHub Cards storage: %w", err)
-	}
-	return &Store{db: orm}, nil
+	return db.Session(&gorm.Session{
+		Context:                ctx,
+		SkipDefaultTransaction: true,
+		Logger:                 logger.Default.LogMode(logger.Silent),
+	}), nil
 }
 
 // Target 保留数据库主键中的适配器实例与会话地址；不同实例不共享会话状态。
@@ -57,9 +47,13 @@ var countHeldSessionsSQL string
 //   - ctx：控制本次数据库操作的取消与期限。
 //
 // 返回待核对的会话数；查询失败时返回错误。
-func (s *Store) HeldSessionCount(ctx context.Context) (int, error) {
+func HeldSessionCount(ctx context.Context) (int, error) {
+	db, err := database(ctx)
+	if err != nil {
+		return 0, err
+	}
 	var held int
-	err := s.db.WithContext(ctx).Raw(countHeldSessionsSQL, legacySessionPrefix+"%").Row().Scan(&held)
+	err = db.Raw(countHeldSessionsSQL, legacySessionPrefix+"%").Row().Scan(&held)
 	if err != nil {
 		return 0, fmt.Errorf("count unresolved GitHub Cards sessions: %w", err)
 	}
