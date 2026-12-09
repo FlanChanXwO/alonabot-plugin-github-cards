@@ -36,32 +36,27 @@ type path struct {
 	alias       string
 	description string
 	rule        sdk.Rule // 链接匹配后决定是否执行预览。
-	handle      any      // 按路由类型注册的处理方法。
+	handle      any      // 命令绑定或正则处理方法。
+}
+
+// commandHandler 将命令处理方法和可省略的位置参数放在同一条声明中。
+type commandHandler struct {
+	method   any      // 交给 SDK 校验签名的处理方法。
+	optional []string // 可省略的参数名，顺序与方法签名一致。
 }
 
 // paths 按顺序声明链接正则和聊天命令。
 var paths = []path{
 	{value: githubLinkPattern, pathType: REGEX, rule: cards.AllowCard, handle: cards.Card},
-	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: chatCommands.Link},
-	{value: "ghdefault", pathType: COMMAND, alias: "ghdef", description: "Set or show the default repository", handle: chatCommands.DefaultRepo},
-	{value: "ghissue", pathType: COMMAND, alias: "ghis", description: "Look up a GitHub Issue", handle: repoCommands.Issue},
-	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: repoCommands.Pr},
-	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: repoCommands.Readme},
-	{value: "ghlimit", pathType: COMMAND, alias: "ghrate", description: "Show GitHub API rate limits", handle: repoCommands.Limit},
-	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: subscriptionCommands.Subscribe},
-	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: subscriptionCommands.Unsubscribe},
-	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: subscriptionCommands.List},
-}
-
-// optionalArguments 单独记录 SDK 位置参数规则，顺序与对应处理方法一致。
-var optionalArguments = map[string][]string{
-	"ghlink":    {"state"},
-	"ghdefault": {"repository"},
-	"ghissue":   {"reference", "number"},
-	"ghpr":      {"reference", "number"},
-	"ghreadme":  {"repository"},
-	"ghsub":     {"repository", "branch_or_events", "events"},
-	"ghunsub":   {"repository", "branch_or_events", "events"},
+	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: commandHandler{method: chatCommands.Link, optional: []string{"state"}}},
+	{value: "ghdefault", pathType: COMMAND, alias: "ghdef", description: "Set or show the default repository", handle: commandHandler{method: chatCommands.DefaultRepo, optional: []string{"repository"}}},
+	{value: "ghissue", pathType: COMMAND, alias: "ghis", description: "Look up a GitHub Issue", handle: commandHandler{method: repoCommands.Issue, optional: []string{"reference", "number"}}},
+	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: commandHandler{method: repoCommands.Pr, optional: []string{"reference", "number"}}},
+	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: commandHandler{method: repoCommands.Readme, optional: []string{"repository"}}},
+	{value: "ghlimit", pathType: COMMAND, alias: "ghrate", description: "Show GitHub API rate limits", handle: commandHandler{method: repoCommands.Limit}},
+	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: commandHandler{method: subscriptionCommands.Subscribe, optional: []string{"repository", "branch_or_events", "events"}}},
+	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: commandHandler{method: subscriptionCommands.Unsubscribe, optional: []string{"repository", "branch_or_events", "events"}}},
+	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: commandHandler{method: subscriptionCommands.List}},
 }
 
 // Register 注册聊天命令和 GitHub 链接预览规则。
@@ -76,13 +71,14 @@ func Register(p *sdk.Plugin) {
 			if route.alias != "" {
 				command.Alias(route.alias)
 			}
-			if names := optionalArguments[route.value]; len(names) != 0 {
+			handler := route.handle.(commandHandler)
+			if names := handler.optional; len(names) != 0 {
 				command.Args(names...)
 				for _, name := range names {
 					command.Optional(name)
 				}
 			}
-			command.Handle(route.handle)
+			command.Handle(handler.method)
 		case REGEX:
 			regex := p.Regex(route.value)
 			if route.rule != nil {
