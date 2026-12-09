@@ -1,5 +1,7 @@
 # GitHub Cards for AlonaBot
 
+<img src="logo.svg" width="96" height="96" alt="GitHub Cards logo">
+
 [中文文档、命令与 Webhook 配置](README.zh-CN.md)
 
 Paste a GitHub repository, issue, or pull request link to get its original GitHub OpenGraph card. Look up details with `/ghissue`, `/ghpr` and `/ghreadme`, or use `/ghsub` to get updates in the current chat through polling or signed webhooks.
@@ -17,3 +19,5 @@ Ported from [Soulter's GitHub Cards for AstrBot](https://github.com/Soulter/astr
 Generated from FlanChanXwO/alonabot-plugin-template and organized like the RSS plugin. SDK updates use `@latest` in CI and release builds; build the CLI from the resolved SDK.
 
 [Usage](docs/usage.md) · [Development](docs/development.md) · [Architecture](ARCHITECTURE.md) · [Standards](docs/coding-standards.md) · [Contributing](CONTRIBUTING.md)
+
+Logo: [GitHub favicon](https://github.githubassets.com/favicons/favicon.svg), with default dimensions set to 512 × 512.

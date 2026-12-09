@@ -1,5 +1,7 @@
 # GitHub Cards for AlonaBot
 
+<img src="logo.svg" width="96" height="96" alt="GitHub Cards logo">
+
 [English](README.md)
 
 在聊天中发送 GitHub 仓库、Issue 或 PR 链接，机器人会发出 GitHub 原生 OpenGraph 卡片。插件也支持查询详情和按会话订阅 GitHub 更新。
@@ -53,3 +55,5 @@ Content type 选 `application/json`，填写相同 Secret。按需选择 Issues�
 基于个人模板创建，工程维护方式沿用 RSS 插件。SDK 与 CI／发行使用 `@latest`，CLI 与实际解析的 SDK 匹配。
 
 [使用](docs/usage.zh-CN.md) · [开发](docs/development.zh-CN.md) · [架构](ARCHITECTURE.md) · [规范](docs/coding-standards.zh-CN.md) · [贡献](CONTRIBUTING.zh-CN.md)
+
+Logo 使用 [GitHub 官方 favicon](https://github.githubassets.com/favicons/favicon.svg)，默认尺寸调整为 512 × 512。
