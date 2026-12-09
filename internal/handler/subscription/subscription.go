@@ -21,11 +21,11 @@ type Handler struct {
 	WebhookEnabled bool
 }
 
-// Register 注册本组命令和位置参数。
+// RegisterCommands 注册订阅管理命令和位置参数，不启动后台通知任务。
 //
 // 参数：
 //   - p：承载本组命令的 SDK 插件实例。
-func (h *Handler) Register(p *sdk.Plugin) {
+func (h *Handler) RegisterCommands(p *sdk.Plugin) {
 	p.Command("ghsub").Description("Subscribe to GitHub updates").
 		Args("repository", "branch_or_events", "events").
 		Optional("repository").Optional("branch_or_events").Optional("events").Handle(h.subscribe)

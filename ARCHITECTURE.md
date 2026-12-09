@@ -2,13 +2,14 @@
 
 本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。This page owns entry points, dependency direction and state ownership.
 
-进程入口 → 根包 `New` → `internal/handler.Register`。响应层负责 SDK 装配和用户文案；底下的业务包不依赖响应层。
+进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两个模块共用同一次启动创建的客户端和受管存储，彼此不注册对方的路由。
 
 | 包 | 职责 |
 | --- | --- |
-| `internal/handler` | 根目录只有 `root.go`，装配依赖并注册各处理器。 |
+| `internal/handler` | 根目录只有 `root.go`，仅装配聊天命令和链接预览。 |
 | `internal/handler/{chat,repo,subscription}` | 会话设置、仓库查询、订阅命令分包，各自注册路由和参数。 |
-| `internal/handler/card`、`internal/handler/notification` | SDK 正则卡片响应；Webhook 和轮询投递。 |
+| `internal/handler/card` | SDK 正则匹配的链接预览。 |
+| `internal/notification` | 注册 Webhook 与定时任务，管理轮询和订阅通知投递。 |
 | `internal/github` | GitHub API 客户端、公开仓库检查、资源查询和分页。 |
 | `internal/config` | 读取 SDK 配置并检查插件启用所需的条件。 |
 | `internal/store` | 托管 SQLite、迁移、游标、去重与待发队列；响应层不拼 SQL。 |
