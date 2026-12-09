@@ -1,6 +1,6 @@
 # 打包与发布 GitHub Cards
 
-[English](releasing.en-US.md) · 简体中文
+<a id="package-local"></a>
 
 ## 先验证本地包
 
@@ -35,6 +35,10 @@ git push origin "v$version"
 
 <a id="upgrade-013"></a>
 
-## 已有部署
+## 从 v0.1.3 升级与回退
 
-升级、旧会话迁移和回退操作见[从 v0.1.3 升级](../usage.zh-CN.md#upgrade-013)。
+先停止 Core 并备份完整数据目录，再配套升级到 Core v0.6.0 与 GitHub Cards v0.2.0（组件协议 2）。回退时，同时恢复旧二进制和升级前的数据目录。
+
+- **可识别的旧会话**：OneBot11 和 QQ 的会话键会在四张表中一并更新，保留设置、游标、已投递 ID 和待发消息。
+- **无法确认类型的旧会话**：例如部分 Telegram 地址，保留记录并加上 `!legacy:` 标记，暂停投递；新会话的 `/ghlist` 不显示这些记录。在正确会话重新订阅只接收新事件。
+- **恢复旧状态**：先从可信的 Core 会话记录确认原目标，再在离线数据库副本核对映射。会话 ID 需要与聊天类型、Adapter 实例一起确认。

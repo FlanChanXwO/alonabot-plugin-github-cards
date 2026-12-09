@@ -1,7 +1,5 @@
 # 开发 GitHub Cards
 
-[English](development.en-US.md) · 简体中文
-
 <a id="prepare"></a>
 
 ## 准备工作区

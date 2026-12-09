@@ -18,32 +18,74 @@ English · [简体中文](README.zh-CN.md)
 <p align="center">Paste a GitHub link. Get a card in the chat.<br>Look up repository details or subscribe to updates without leaving the conversation.</p>
 
 <p align="center">
-  <a href="docs/usage.md">Usage</a> ·
-  <a href="docs/usage.md#notifications">Notifications</a> ·
-  <a href="docs/agent/development.en-US.md">Development</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#notifications">Notifications</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-## Try it
+## Install
 
-[Install GitHub Cards](docs/usage.md#install) on AlonaBot Core v0.6.0, then paste a repository, Issue, or pull request link:
+GitHub Cards 0.2.0 requires **AlonaBot Core v0.6.0**.
 
-```text
-https://github.com/AlonaBot/AlonaBot
+> Upgrading from v0.1.3? Stop Core and back up the entire data directory first. To roll back, restore the old binaries and that backup. See the [migration notes (Chinese)](docs/agent/releasing.md#upgrade-013).
+
+If a compatible release is available, install it with:
+
+```fish
+alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-- **Preview** a GitHub link with its OpenGraph card.
-- **Look up** an Issue, PR, or README with `/ghissue`, `/ghpr`, or `/ghreadme`.
-- **Subscribe** with `/ghsub`. Choose polling or signed webhooks for delivery.
+To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI. Confirm the source, enable the plugin, and allow the Adapter instance and conversation. Paste a link such as `https://github.com/AlonaBot/AlonaBot` to try it.
 
-## Where to look next
+## Commands
 
-| What you want to do | Start here |
+Examples use the `/` prefix. Queries and subscriptions work with public repositories. Command descriptions, chat replies, and configuration text are available in English and Simplified Chinese.
+
+| Example | Result |
 | --- | --- |
-| Find a command or set up notifications | [Usage guide](docs/usage.md) |
-| Upgrade an installation from v0.1.3 | [Upgrade and recovery](docs/usage.md#upgrade-013) |
-| Build, test, or package the plugin | [Development](docs/agent/development.en-US.md) · [Releasing](docs/agent/releasing.en-US.md) |
-| Understand how the plugin is organized | [Architecture](ARCHITECTURE.md) · [Maintainer index](docs/agent/index.md) |
+| `/ghlink off` or `/ghlink on` | Turn automatic cards off or on for this conversation. |
+| `/ghdefault owner/repo` | Set the default repository. Omit `owner/repo` to view it. Alias: `/ghdef`. |
+| `/ghissue owner/repo#123` | Look up an Issue. Alias: `/ghis`. |
+| `/ghpr owner/repo 123` | Look up a PR. |
+| `/ghreadme owner/repo` | Read the README as images, or get the full text if rendering fails. |
+| `/ghlimit` | Check the GitHub API quota and reset times. Alias: `/ghrate`. |
+| `/ghsub owner/repo main issues,commits` | Subscribe to updates and set the default repository. |
+| `/ghlist` | List subscriptions in this conversation. |
+| `/ghunsub owner/repo main issues,commits` | Unsubscribe using the original filter. With no arguments, clears all subscriptions in this conversation. |
+
+For Issue and PR lookups, you can enter just the number if the conversation has a default repository or subscribes to only one repository.
+
+## Notifications
+
+**Polling** checks for new Issues, PRs, commits, and releases every 30 minutes by default. Set `check_interval` in WebUI to change it (minimum 1 minute). For comments, reviews, stars, or old commits pushed later, use Webhook.
+
+<details>
+<summary>Set up a signed Webhook and choose events</summary>
+
+1. Set `webhook_secret` in the plugin, turn on `enable_webhook`, then save and reload. This replaces polling.
+2. In the GitHub repository's **Settings → Webhooks**, set the payload URL below, select `application/json`, and enter the same secret.
+3. Select the GitHub events you want, then pass the corresponding filters to `/ghsub`.
+
+```text
+https://<AlonaBot domain>/plugins/alonabot-plugin-github-cards/github/webhook
+```
+
+| GitHub events | Subscription filters |
+| --- | --- |
+| Issues / Issue comments | `issues` / `issue_comment` |
+| Pull requests / Reviews / Review comments / Review threads | `prs` / `pull_request_review` / `pull_request_review_comment` / `pull_request_review_thread` |
+| Pushes / Commit comments | `commits` / `commit_comment` |
+| Discussions / Discussion comments | `discussion` / `discussion_comment` |
+| Releases / Forks / Stars / Branch or tag creation | `releases` / `fork` / `star` / `create` |
+
+Branch filters apply to deliveries that include a branch; repository-wide events remain eligible. New subscriptions and a switch back to polling start from the current time.
+
+</details>
+
+## Development
+
+[Maintainer docs (Chinese)](docs/agent/index.md) · [Architecture (Chinese)](ARCHITECTURE.md)
 
 ## Credits
 

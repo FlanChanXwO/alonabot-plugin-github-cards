@@ -11,7 +11,7 @@
 ## 提交审查
 
 - 一个 PR 解决一个连贯问题，目标分支为 `main`。标题用 `type/scope: 中文摘要`，例如 `fix/config: 修复配置读取`。
-- 按 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)填写实际检查和兼容影响。行为有变化时，同步中英文用法、翻译和 `changelog/<版本>/{en-US,zh-CN}.md`。
+- 按 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)填写实际检查和兼容影响。行为有变化时，同步两份 README 中受影响的操作说明、翻译和 `changelog/<版本>/{en-US,zh-CN}.md`。
 - 检查当前 head 的 CI 后再合并。提交、推送、合并及[发行](docs/agent/releasing.md)按维护者的明确授权执行。
 
 ## 报告问题
