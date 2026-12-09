@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
 </p>
 
-<p align="center">发出 GitHub 链接，直接在聊天里看卡片。<br>查仓库、看详情、订阅更新，无需离开会话。</p>
+<p align="center">发出 GitHub 链接，直接在聊天里看卡片。<br>也能查仓库、订阅更新。</p>
 
 <p align="center">
   <a href="#install">安装</a> ·
@@ -38,7 +38,9 @@ GitHub Cards 0.2.0 需要 **AlonaBot Core v0.6.0**。
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-从源码安装时，先[打包](docs/agent/releasing.md#package-local)，再在 WebUI 导入。确认来源、启用插件，并允许对应的 Adapter 实例和会话。发一条 `https://github.com/AlonaBot/AlonaBot` 试试卡片。
+从源码安装时，先[打包](docs/agent/releasing.md#package-local)，再在 WebUI 导入。
+
+确认来源并完成安装后，在 WebUI 启用插件，允许对应的 Adapter 实例和会话。发送 `https://github.com/AlonaBot/AlonaBot` 试试卡片。
 
 <a id="commands"></a>
 

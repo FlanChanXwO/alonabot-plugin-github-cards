@@ -15,7 +15,7 @@ English · [简体中文](README.zh-CN.md)
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
 </p>
 
-<p align="center">Paste a GitHub link. Get a card in the chat.<br>Look up repository details or subscribe to updates without leaving the conversation.</p>
+<p align="center">Paste a GitHub link to see its card in chat.<br>Look up repositories and subscribe to updates.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -36,7 +36,9 @@ If a compatible release is available, install it with:
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI. Confirm the source, enable the plugin, and allow the Adapter instance and conversation. Paste a link such as `https://github.com/AlonaBot/AlonaBot` to try it.
+To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI.
+
+Once you've confirmed the source and installed the plugin, enable it in WebUI and allow the Adapter instance and conversation. To try a card, paste `https://github.com/AlonaBot/AlonaBot`.
 
 ## Commands
 

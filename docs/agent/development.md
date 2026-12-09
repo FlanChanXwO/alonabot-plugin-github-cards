@@ -40,7 +40,7 @@ alonabot check .
 alonabot test .
 ```
 
-根入口集成测试使用真实 Core 和测试 Adapter；外部 GitHub 用本地替身。细项测试放在忽略的 `*_local_test.go`。CI 负责五平台构建；真实平台联调使用独立测试账号。
+集成测试入口是 [`plugin_test.go`](../../plugin_test.go)，测试约定见[编码规范](coding-standards.md#验证与测试提交)。CI 负责五平台构建；真实平台联调使用独立测试账号。
 
 <a id="localization"></a>
 
