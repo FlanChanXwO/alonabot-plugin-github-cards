@@ -10,6 +10,9 @@ import (
 	gh "github.com/google/go-github/v93/github"
 )
 
+// updatesPerPage 使用 GitHub 列表接口允许的单页上限，减少轮询请求次数。
+const updatesPerPage = 100
+
 // Update 提供轮询通知所需的 GitHub 仓库事件信息。
 type Update struct {
 	Kind string // 决定事件筛选与通知文案。

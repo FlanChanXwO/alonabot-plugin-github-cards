@@ -5,6 +5,9 @@ import (
 	"strings"
 )
 
+// branchRefPrefix 标识 GitHub 载荷中的分支引用；标签等其他引用不用于匹配订阅分支。
+const branchRefPrefix = "refs/heads/"
+
 // AllowsWebhook 按事件和分支判断 Webhook 是否命中订阅。对指定分支的订阅，push 和 create 必须携带匹配的分支引用。
 //
 // 参数：

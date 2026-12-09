@@ -22,6 +22,16 @@ var noto []byte
 
 var readmeFont = sync.OnceValues(func() (*opentype.Font, error) { return opentype.Parse(noto) })
 
+// README 以固定字号、页宽和行数排版，折行与绘制使用相同的像素尺寸。
+const (
+	fontSize   = 19
+	fontDPI    = 72
+	width      = 940
+	pad        = 32
+	lineHeight = 29
+	pageLines  = 48
+)
+
 // Readme 将 README 全文按页面宽度折行，渲染成 PNG 图片。
 //
 // 参数：

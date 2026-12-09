@@ -21,20 +21,6 @@ type Handler struct {
 	WebhookEnabled bool
 }
 
-// RegisterCommands 注册订阅管理命令和位置参数，不启动后台通知任务。
-//
-// 参数：
-//   - p：承载本组命令的 SDK 插件实例。
-func (h *Handler) RegisterCommands(p *sdk.Plugin) {
-	p.Command("ghsub").Description("Subscribe to GitHub updates").
-		Args("repository", "branch_or_events", "events").
-		Optional("repository").Optional("branch_or_events").Optional("events").Handle(h.subscribe)
-	p.Command("ghunsub").Description("Unsubscribe from GitHub updates").
-		Args("repository", "branch_or_events", "events").
-		Optional("repository").Optional("branch_or_events").Optional("events").Handle(h.unsubscribe)
-	p.Command("ghlist").Description("List GitHub subscriptions").Handle(h.list)
-}
-
 // subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
 // 仓库经 GitHub 验证后保存，订阅同时将该仓库设为会话默认仓库。
 //
