@@ -7,6 +7,7 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
@@ -16,8 +17,7 @@ const (
 
 // Handler 为当前会话提供 GitHub 自动卡片响应。
 type Handler struct {
-	Store          *store.Store // 读取当前会话的预览开关。
-	DefaultEnabled bool
+	Services *service.Services // 复用当前插件实例的共享服务。
 }
 
 // AllowCard 保留按会话生效的触发词和自动卡片开关。关闭时不让正则路由消费消息。
@@ -36,7 +36,7 @@ func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 			return false, err
 		}
 		if matched {
-			return h.Store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, h.DefaultEnabled)
+			return h.Services.Store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, h.Services.Config.AutoResolveLinks)
 		}
 	}
 	return false, nil

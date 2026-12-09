@@ -6,15 +6,13 @@ import (
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // Handler 处理当前会话的卡片开关和默认仓库命令。
 type Handler struct {
-	API   *github.Client // 查询 GitHub 仓库及资源。
-	Store *store.Store   // 访问当前插件的会话数据。
+	Services *service.Services // 复用当前插件实例的共享服务。
 }
 
 // Link 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
@@ -30,7 +28,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.Store.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
+	if err := h.Services.Store.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -47,7 +45,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.Store.DefaultRepo(c, utils.Target(c))
+		repo, found, err := h.Services.Store.DefaultRepo(c, utils.Target(c))
 		if err != nil {
 			return err
 		}
@@ -56,11 +54,11 @@ func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 		}
 		return c.Reply(c.T("github.default_repo", "repo", repo))
 	}
-	name, err := h.API.PublicRepo(c, name)
+	name, err := h.Services.API.PublicRepo(c, name)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	if err := h.Store.SetDefaultRepo(c, utils.Target(c), name); err != nil {
+	if err := h.Services.Store.SetDefaultRepo(c, utils.Target(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

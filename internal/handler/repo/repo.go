@@ -13,9 +13,8 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk/media"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/render"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
@@ -24,8 +23,7 @@ var itemRef = regexp.MustCompile(`^([A-Za-z0-9-]+/[A-Za-z0-9_.-]+)[#/\s]+([0-9]+
 
 // Handler 处理仓库查询、Issue、PR、README 和配额命令。
 type Handler struct {
-	API   *github.Client // 查询 GitHub 仓库及资源。
-	Store *store.Store   // 访问当前插件的会话数据。
+	Services *service.Services // 复用当前插件实例的共享服务。
 }
 
 // Reference 从 Issue 或 PR 的引用中解析编号，并向 GitHub 确认目标是公开仓库。
@@ -41,7 +39,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if match := itemRef.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.Store.ReferenceRepo(c, utils.Target(c))
+		name, err = h.Services.Store.ReferenceRepo(c, utils.Target(c))
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -50,7 +48,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if number < 1 || err != nil || name == "" {
 		return "", "", 0, fmt.Errorf("specify owner/repo#number or set a default repository first")
 	}
-	name, err = h.API.PublicRepo(c, name)
+	name, err = h.Services.API.PublicRepo(c, name)
 	owner, repo, _ = strings.Cut(name, "/")
 	return owner, repo, number, err
 }
@@ -69,7 +67,7 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	issue, err := h.API.Issue(c, o, r, n)
+	issue, err := h.Services.API.Issue(c, o, r, n)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -91,7 +89,7 @@ func (h *Handler) Pr(c *sdk.CommandContext, reference, number string) error {
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	pr, err := h.API.PullRequest(c, o, r, n)
+	pr, err := h.Services.API.PullRequest(c, o, r, n)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -116,12 +114,12 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	if len(name) == 0 {
 		return c.Reply(c.T("github.readme_usage"))
 	}
-	repo, err := h.API.PublicRepo(c, name[0])
+	repo, err := h.Services.API.PublicRepo(c, name[0])
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
 	o, r, _ := strings.Cut(repo, "/")
-	body, err := h.API.Readme(c, o, r)
+	body, err := h.Services.API.Readme(c, o, r)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -154,7 +152,7 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 //
 // 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
 func (h *Handler) Limit(c *sdk.CommandContext) error {
-	limits, err := h.API.RateLimits(c)
+	limits, err := h.Services.API.RateLimits(c)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}

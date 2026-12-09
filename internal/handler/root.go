@@ -3,13 +3,11 @@ package handler
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/card"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/chat"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/repo"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/subscription"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 )
 
 const (
@@ -21,14 +19,12 @@ const (
 //
 // 参数：
 //   - p：承载交互路由的 SDK 插件实例。
-//   - addInitializer：登记启动时的依赖初始化步骤。
-func Register(p *sdk.Plugin, addInitializer func(func(config.Config, *github.Client, *store.Store))) {
-	var (
-		cards                card.Handler
-		chatCommands         chat.Handler
-		repoCommands         repo.Handler
-		subscriptionCommands subscription.Handler
-	)
+func Register(p *sdk.Plugin) {
+	services := service.For(p)
+	cards := card.Handler{Services: services}
+	chatCommands := chat.Handler{Services: services}
+	repoCommands := repo.Handler{Services: services}
+	subscriptionCommands := subscription.Handler{Services: services}
 	p.Regex(githubLinkPattern).ID(linkRouteID).Rule(cards.AllowCard).Handle(cards.Card)
 	p.Command("ghlink").Description("Turn automatic GitHub cards on or off").
 		Args("state").Optional("state").Handle(chatCommands.Link)
@@ -48,10 +44,4 @@ func Register(p *sdk.Plugin, addInitializer func(func(config.Config, *github.Cli
 		Args("repository", "branch_or_events", "events").
 		Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscriptionCommands.Unsubscribe)
 	p.Command("ghlist").Description("List GitHub subscriptions").Handle(subscriptionCommands.List)
-	addInitializer(func(cfg config.Config, api *github.Client, data *store.Store) {
-		cards = card.Handler{Store: data, DefaultEnabled: cfg.AutoResolveLinks}
-		chatCommands = chat.Handler{API: api, Store: data}
-		repoCommands = repo.Handler{API: api, Store: data}
-		subscriptionCommands = subscription.Handler{API: api, Store: data, WebhookEnabled: cfg.WebhookEnabled}
-	})
 }

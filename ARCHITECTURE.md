@@ -2,7 +2,7 @@
 
 本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。This page owns entry points, dependency direction and state ownership.
 
-进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两个模块共用同一次启动创建的客户端和受管存储，彼此不注册对方的路由。
+进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边都只接受 SDK 插件对象，直接取得 `internal/service` 为该实例保留的共享服务。客户端和存储在 `OnStart` 初始化；后台轮询以本次启动时间计算首轮执行点，不占用其他生命周期回调。不同实例不共用客户端、配置或数据库连接。
 
 | 包 | 职责 |
 | --- | --- |

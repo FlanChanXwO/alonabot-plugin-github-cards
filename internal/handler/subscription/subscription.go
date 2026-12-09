@@ -9,17 +9,14 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/i18n"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/errors"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
-	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/service"
 	filters "github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/subscription"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/utils"
 )
 
 // Handler 处理订阅、取消订阅和列表命令。
 type Handler struct {
-	API            *github.Client // 查询 GitHub 仓库及资源。
-	Store          *store.Store   // 访问当前插件的会话数据。
-	WebhookEnabled bool
+	Services *service.Services // 复用当前插件实例的共享服务。
 }
 
 // Subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
@@ -37,11 +34,11 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	if err != nil {
 		return c.Reply(c.T("github.filter_usage"))
 	}
-	filter.Repo, err = h.API.PublicRepo(c, filter.Repo)
+	filter.Repo, err = h.Services.API.PublicRepo(c, filter.Repo)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	created, err := h.Store.Subscribe(c, utils.Target(c), filter)
+	created, err := h.Services.Store.Subscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -70,7 +67,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 		}
 		filter = &value
 	}
-	count, err := h.Store.Unsubscribe(c, utils.Target(c), filter)
+	count, err := h.Services.Store.Unsubscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -84,7 +81,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
 func (h *Handler) List(c *sdk.CommandContext) error {
-	subs, err := h.Store.ForChat(c, utils.Target(c))
+	subs, err := h.Services.Store.ForChat(c, utils.Target(c))
 	if err != nil {
 		return err
 	}
@@ -108,7 +105,7 @@ func (h *Handler) List(c *sdk.CommandContext) error {
 // 返回供订阅确认消息或列表显示的标签。
 func (h *Handler) subscriptionLabel(ctx context.Context, filter filters.Filter) string {
 	label := filter.Label()
-	if h.WebhookEnabled || filter.Events == "" {
+	if h.Services.Config.WebhookEnabled || filter.Events == "" {
 		return label
 	}
 	var pending []string
