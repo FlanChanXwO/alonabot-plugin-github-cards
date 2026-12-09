@@ -21,8 +21,15 @@ import (
 
 // Handler 查询公开仓库及其 Issue、PR、README 和 API 配额。
 type Handler struct {
-	API   *github.Client // 查询公开仓库及其资源。
-	Store *store.Store   // 访问当前会话的持久数据。
+	api   *github.Client // 查询公开仓库及其资源。
+	store *store.Store   // 访问当前会话的持久数据。
+}
+
+// New 装配 GitHub 仓库查询命令的处理器。
+//
+// 返回新的处理器实例，与其他处理器共用 GitHub 客户端和会话存储。
+func New() *Handler {
+	return &Handler{api: github.Current(), store: store.Current()}
 }
 
 // itemRef 匹配同时带仓库名和编号的命令参数。
@@ -41,7 +48,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if match := itemRef.FindStringSubmatch(ref); match != nil {
 		name, ref = match[1], match[2]
 	} else if number, err = strconv.Atoi(ref); err == nil && number > 0 {
-		name, err = h.Store.ReferenceRepo(c, utils.Target(c))
+		name, err = h.store.ReferenceRepo(c, utils.Target(c))
 		if err != nil {
 			return "", "", 0, err
 		}
@@ -50,7 +57,7 @@ func (h *Handler) Reference(c *sdk.CommandContext, ref string) (owner, repo stri
 	if number < 1 || err != nil || name == "" {
 		return "", "", 0, fmt.Errorf("specify owner/repo#number or set a default repository first")
 	}
-	name, err = h.API.PublicRepo(c, name)
+	name, err = h.api.PublicRepo(c, name)
 	owner, repo, _ = strings.Cut(name, "/")
 	return owner, repo, number, err
 }
@@ -69,7 +76,7 @@ func (h *Handler) Issue(c *sdk.CommandContext, reference, number string) error {
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	issue, err := h.API.Issue(c, o, r, n)
+	issue, err := h.api.Issue(c, o, r, n)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -91,7 +98,7 @@ func (h *Handler) Pr(c *sdk.CommandContext, reference, number string) error {
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	pr, err := h.API.PullRequest(c, o, r, n)
+	pr, err := h.api.PullRequest(c, o, r, n)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -116,12 +123,12 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 	if len(name) == 0 {
 		return c.Reply(c.T("github.readme_usage"))
 	}
-	repo, err := h.API.PublicRepo(c, name[0])
+	repo, err := h.api.PublicRepo(c, name[0])
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
 	o, r, _ := strings.Cut(repo, "/")
-	body, err := h.API.Readme(c, o, r)
+	body, err := h.api.Readme(c, o, r)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
@@ -154,7 +161,7 @@ func (h *Handler) Readme(c *sdk.CommandContext, repository string) error {
 //
 // 成功回复配额或错误提示时返回 nil；回复失败时返回发送错误。
 func (h *Handler) Limit(c *sdk.CommandContext) error {
-	limits, err := h.API.RateLimits(c)
+	limits, err := h.api.RateLimits(c)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}

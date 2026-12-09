@@ -13,7 +13,14 @@ import (
 
 // Handler 处理会话中的 GitHub 链接预览。
 type Handler struct {
-	Store *store.Store // 访问当前会话的持久数据。
+	store *store.Store // 访问当前会话的持久数据。
+}
+
+// New 装配读取会话预览开关的链接卡片处理器。
+//
+// 返回新的处理器实例，与其他处理器共用会话存储。
+func New() *Handler {
+	return &Handler{store: store.Current()}
 }
 
 const (
@@ -36,7 +43,7 @@ func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 			return false, err
 		}
 		if matched {
-			return h.Store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
+			return h.store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
 		}
 	}
 	return false, nil
