@@ -42,48 +42,107 @@ type path struct {
 
 // paths 按顺序声明链接正则和聊天命令。
 var paths = []path{
-	{value: githubLinkPattern, pathType: REGEX, rule: cardHandler.AllowCard, handle: cardHandler.Card},
-	{value: "ghlink", pathType: COMMAND, description: "Turn automatic GitHub cards on or off", handle: func(c *sdk.CommandContext, state string) error {
-		return chatHandler.Link(c, state)
-	}},
-	{value: "ghdefault", pathType: COMMAND, alias: []string{"ghdef"}, description: "Set or show the default repository", handle: func(c *sdk.CommandContext, repository string) error {
-		return chatHandler.DefaultRepo(c, repository)
-	}},
-	{value: "ghissue", pathType: COMMAND, alias: []string{"ghis"}, description: "Look up a GitHub Issue", handle: func(c *sdk.CommandContext, args struct {
-		Reference string `arg:"reference"`
-		Number    string `arg:"number"`
-	}) error {
-		return repoHandler.Issue(c, args.Reference, args.Number)
-	}},
-	{value: "ghpr", pathType: COMMAND, description: "Look up a GitHub pull request", handle: func(c *sdk.CommandContext, args struct {
-		Reference string `arg:"reference"`
-		Number    string `arg:"number"`
-	}) error {
-		return repoHandler.Pr(c, args.Reference, args.Number)
-	}},
-	{value: "ghreadme", pathType: COMMAND, description: "Read a repository README", handle: func(c *sdk.CommandContext, repository string) error {
-		return repoHandler.Readme(c, repository)
-	}},
-	{value: "ghlimit", pathType: COMMAND, alias: []string{"ghrate"}, description: "Show GitHub API rate limits", handle: func(c *sdk.CommandContext) error {
-		return repoHandler.Limit(c)
-	}},
-	{value: "ghsub", pathType: COMMAND, description: "Subscribe to GitHub updates", handle: func(c *sdk.CommandContext, args struct {
-		Repository     string `arg:"repository"`
-		BranchOrEvents string `arg:"branch_or_events"`
-		Events         string `arg:"events"`
-	}) error {
-		return subscriptionHandler.Subscribe(c, args.Repository, args.BranchOrEvents, args.Events)
-	}},
-	{value: "ghunsub", pathType: COMMAND, description: "Unsubscribe from GitHub updates", handle: func(c *sdk.CommandContext, args struct {
-		Repository     string `arg:"repository"`
-		BranchOrEvents string `arg:"branch_or_events"`
-		Events         string `arg:"events"`
-	}) error {
-		return subscriptionHandler.Unsubscribe(c, args.Repository, args.BranchOrEvents, args.Events)
-	}},
-	{value: "ghlist", pathType: COMMAND, description: "List GitHub subscriptions", handle: func(c *sdk.CommandContext) error {
-		return subscriptionHandler.List(c)
-	}},
+	{
+		value:    githubLinkPattern,
+		pathType: REGEX,
+		rule:     cardHandler.AllowCard,
+		handle:   cardHandler.Card,
+	},
+	{
+		value:       "ghlink",
+		pathType:    COMMAND,
+		description: "Turn automatic GitHub cards on or off",
+		handle: func(c *sdk.CommandContext, args struct {
+			State string `arg:"state" default:""`
+		}) error {
+			return chatHandler.Link(c, args.State)
+		},
+	},
+	{
+		value:       "ghdefault",
+		pathType:    COMMAND,
+		alias:       []string{"ghdef"},
+		description: "Set or show the default repository",
+		handle: func(c *sdk.CommandContext, args struct {
+			Repository string `arg:"repository" default:""`
+		}) error {
+			return chatHandler.DefaultRepo(c, args.Repository)
+		},
+	},
+	{
+		value:       "ghissue",
+		pathType:    COMMAND,
+		alias:       []string{"ghis"},
+		description: "Look up a GitHub Issue",
+		handle: func(c *sdk.CommandContext, args struct {
+			Reference string `arg:"reference" default:""`
+			Number    string `arg:"number" default:""`
+		}) error {
+			return repoHandler.Issue(c, args.Reference, args.Number)
+		},
+	},
+	{
+		value:       "ghpr",
+		pathType:    COMMAND,
+		description: "Look up a GitHub pull request",
+		handle: func(c *sdk.CommandContext, args struct {
+			Reference string `arg:"reference" default:""`
+			Number    string `arg:"number" default:""`
+		}) error {
+			return repoHandler.Pr(c, args.Reference, args.Number)
+		},
+	},
+	{
+		value:       "ghreadme",
+		pathType:    COMMAND,
+		description: "Read a repository README",
+		handle: func(c *sdk.CommandContext, args struct {
+			Repository string `arg:"repository" default:""`
+		}) error {
+			return repoHandler.Readme(c, args.Repository)
+		},
+	},
+	{
+		value:       "ghlimit",
+		pathType:    COMMAND,
+		alias:       []string{"ghrate"},
+		description: "Show GitHub API rate limits",
+		handle: func(c *sdk.CommandContext) error {
+			return repoHandler.Limit(c)
+		},
+	},
+	{
+		value:       "ghsub",
+		pathType:    COMMAND,
+		description: "Subscribe to GitHub updates",
+		handle: func(c *sdk.CommandContext, args struct {
+			Repository     string `arg:"repository" default:""`
+			BranchOrEvents string `arg:"branch_or_events" default:""`
+			Events         string `arg:"events" default:""`
+		}) error {
+			return subscriptionHandler.Subscribe(c, args.Repository, args.BranchOrEvents, args.Events)
+		},
+	},
+	{
+		value:       "ghunsub",
+		pathType:    COMMAND,
+		description: "Unsubscribe from GitHub updates",
+		handle: func(c *sdk.CommandContext, args struct {
+			Repository     string `arg:"repository" default:""`
+			BranchOrEvents string `arg:"branch_or_events" default:""`
+			Events         string `arg:"events" default:""`
+		}) error {
+			return subscriptionHandler.Unsubscribe(c, args.Repository, args.BranchOrEvents, args.Events)
+		},
+	},
+	{
+		value:       "ghlist",
+		pathType:    COMMAND,
+		description: "List GitHub subscriptions",
+		handle: func(c *sdk.CommandContext) error {
+			return subscriptionHandler.List(c)
+		},
+	},
 }
 
 // Register 注册聊天命令和 GitHub 链接预览规则。
