@@ -13,13 +13,8 @@ import (
 
 // Handler 处理会话中的 GitHub 链接预览。
 type Handler struct {
-	data *store.Store // 访问当前会话的持久数据。
+	Store *store.Store // 访问当前会话的持久数据。
 }
-
-var shared = Handler{data: store.Shared()}
-
-// Shared 返回本进程复用的响应处理器。
-func Shared() *Handler { return &shared }
 
 const (
 	linkTriggerConfig = "github_link_trigger"
@@ -41,7 +36,7 @@ func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 			return false, err
 		}
 		if matched {
-			return h.data.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
+			return h.Store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
 		}
 	}
 	return false, nil

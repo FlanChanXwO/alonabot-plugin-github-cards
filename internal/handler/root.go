@@ -3,10 +3,12 @@ package handler
 
 import (
 	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/card"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/chat"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/repo"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/subscription"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
 const (
@@ -14,14 +16,21 @@ const (
 	linkRouteID       = "message.created" // 保留已有响应器的配置标识。
 )
 
+// 交互处理器在此装配一次，共享同一个 GitHub 客户端和存储。
+var (
+	githubClient         = github.Shared()
+	dataStore            = store.Shared()
+	cards                = card.Handler{Store: dataStore}
+	chatCommands         = chat.Handler{API: githubClient, Store: dataStore}
+	repoCommands         = repo.Handler{API: githubClient, Store: dataStore}
+	subscriptionCommands = subscription.Handler{API: githubClient, Store: dataStore}
+)
+
 // Register 注册聊天命令和 GitHub 链接预览规则。
 //
 // 参数：
 //   - p：承载交互路由的 SDK 插件实例。
 func Register(p *sdk.Plugin) {
-	cards, chatCommands := card.Shared(), chat.Shared()
-	repoCommands, subscriptionCommands := repo.Shared(), subscription.Shared()
-
 	p.Regex(githubLinkPattern).ID(linkRouteID).Rule(cards.AllowCard).Handle(cards.Card)
 	p.Command("ghlink").Description("Turn automatic GitHub cards on or off").
 		Args("state").Optional("state").Handle(chatCommands.Link)

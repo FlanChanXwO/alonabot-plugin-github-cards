@@ -13,14 +13,9 @@ import (
 
 // Handler 处理当前会话的预览开关和默认仓库。
 type Handler struct {
-	api  *github.Client // 查询公开仓库及其资源。
-	data *store.Store   // 访问当前会话的持久数据。
+	API   *github.Client // 查询公开仓库及其资源。
+	Store *store.Store   // 访问当前会话的持久数据。
 }
-
-var shared = Handler{api: github.Shared(), data: store.Shared()}
-
-// Shared 返回本进程复用的响应处理器。
-func Shared() *Handler { return &shared }
 
 // Link 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
 // 输入无效时不修改设置，只回复用法。
@@ -35,7 +30,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.data.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
+	if err := h.Store.SetAutoLinks(c, utils.Target(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
@@ -52,7 +47,7 @@ func (h *Handler) Link(c *sdk.CommandContext, value string) error {
 func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.data.DefaultRepo(c, utils.Target(c))
+		repo, found, err := h.Store.DefaultRepo(c, utils.Target(c))
 		if err != nil {
 			return err
 		}
@@ -61,11 +56,11 @@ func (h *Handler) DefaultRepo(c *sdk.CommandContext, name string) error {
 		}
 		return c.Reply(c.T("github.default_repo", "repo", repo))
 	}
-	name, err := h.api.PublicRepo(c, name)
+	name, err := h.API.PublicRepo(c, name)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	if err := h.data.SetDefaultRepo(c, utils.Target(c), name); err != nil {
+	if err := h.Store.SetDefaultRepo(c, utils.Target(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))

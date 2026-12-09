@@ -18,14 +18,9 @@ import (
 
 // Handler 处理聊天中的订阅管理命令。
 type Handler struct {
-	api  *github.Client // 查询公开仓库及其资源。
-	data *store.Store   // 访问当前会话的持久数据。
+	API   *github.Client // 查询公开仓库及其资源。
+	Store *store.Store   // 访问当前会话的持久数据。
 }
-
-var shared = Handler{api: github.Shared(), data: store.Shared()}
-
-// Shared 返回本进程复用的响应处理器。
-func Shared() *Handler { return &shared }
 
 // Subscribe 为当前会话订阅公开 GitHub 仓库的更新，并回复新建或已订阅的结果。
 // 仓库经 GitHub 验证后保存，订阅同时将该仓库设为会话默认仓库。
@@ -42,11 +37,11 @@ func (h *Handler) Subscribe(c *sdk.CommandContext, repository, branchOrEvents, e
 	if err != nil {
 		return c.Reply(c.T("github.filter_usage"))
 	}
-	filter.Repo, err = h.api.PublicRepo(c, filter.Repo)
+	filter.Repo, err = h.API.PublicRepo(c, filter.Repo)
 	if err != nil {
 		return errors.HandleErr(c, err)
 	}
-	created, err := h.data.Subscribe(c, utils.Target(c), filter)
+	created, err := h.Store.Subscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -75,7 +70,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 		}
 		filter = &value
 	}
-	count, err := h.data.Unsubscribe(c, utils.Target(c), filter)
+	count, err := h.Store.Unsubscribe(c, utils.Target(c), filter)
 	if err != nil {
 		return err
 	}
@@ -89,7 +84,7 @@ func (h *Handler) Unsubscribe(c *sdk.CommandContext, repository, branchOrEvents,
 //
 // 成功回复时返回 nil；读取订阅或回复失败时返回相应错误。
 func (h *Handler) List(c *sdk.CommandContext) error {
-	subs, err := h.data.ForChat(c, utils.Target(c))
+	subs, err := h.Store.ForChat(c, utils.Target(c))
 	if err != nil {
 		return err
 	}
