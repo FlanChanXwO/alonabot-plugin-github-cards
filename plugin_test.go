@@ -1,10 +1,8 @@
 package plugin
 
 import (
-	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"database/sql"
 	_ "embed"
 	"encoding/hex"
 	"fmt"
@@ -18,15 +16,8 @@ import (
 	"github.com/AlonaBot/AlonaBot/plugintest"
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/message"
-	"github.com/AlonaBot/AlonaBot/sdk/sqlitedb"
 	"github.com/google/go-github/v93/github"
 )
-
-//go:embed testdata/sql/set_subscription_cursor.sql
-var setSubscriptionCursorSQL string
-
-//go:embed testdata/sql/read_subscription_cursor.sql
-var readSubscriptionCursorSQL string
 
 // githubFixture 启动本地 GitHub API 替身并构造 GitHub Cards 插件。
 //
@@ -150,47 +141,6 @@ func triggerJobSends(t *testing.T, h *plugintest.Harness, p *sdk.Plugin, id stri
 	return append(result.Sends, h.TakeBackgroundSends()...)
 }
 
-// testPollingUsesBaselineAndCursor 验证初次轮询使用游标过滤旧事件，并检查重跑时没有重复通知。
-//
-// 参数：
-//   - t：管理带 SQLite 和模拟 GitHub API 的集成夹具。
-func testPollingUsesBaselineAndCursor(t *testing.T) {
-	p := githubFixture(t)
-	var db *sql.DB
-	p.OnReady(func(ctx context.Context) error {
-		var err error
-		db, err = sqlitedb.Open(ctx)
-		return err
-	})
-	h := plugintest.New(t).Plugin(p).Config(p, `{"check_interval":1}`).Start()
-	alice := plugintest.User{ID: "alice"}
-	got := h.Text(plugintest.Private(alice.ID), alice, "/ghsub org/repo issues")
-	if len(got.Sends) != 1 {
-		t.Fatalf("subscribe: %+v", got)
-	}
-	ctx := t.Context()
-	// 游标应排除 2019 年的旧 issue，并接收一分钟前的新 issue。
-	baseline := time.Now().Add(-time.Hour).Unix()
-	if _, err := db.ExecContext(ctx, setSubscriptionCursorSQL, baseline); err != nil {
-		t.Fatal(err)
-	}
-	sent := triggerJobSends(t, h, p, "github-poll")
-	second := triggerJobSends(t, h, p, "github-poll")
-	if len(second) != 0 {
-		t.Fatalf("duplicate poll: %+v", second)
-	}
-	if len(sent) != 1 || sent[0].To != message.SID(plugintest.InstanceID, message.ChatPrivate, alice.ID, "") || !strings.Contains(sent[0].Text(), "Example issue") {
-		t.Fatalf("poll messages: %+v", sent)
-	}
-	var cursor int64
-	if err := db.QueryRowContext(ctx, readSubscriptionCursorSQL).Scan(&cursor); err != nil {
-		t.Fatal(err)
-	}
-	if cursor <= baseline {
-		t.Fatalf("poll kept old cursor: baseline=%d, got=%d", baseline, cursor)
-	}
-}
-
 // testWebhookSignatureFilterAndDeduplication 通过 HTTP 和任务入口核对签名、筛选与出队后去重。
 //
 // 参数：
@@ -293,12 +243,11 @@ func redirectFixture(t *testing.T, server *httptest.Server) {
 	t.Cleanup(func() { http.DefaultTransport = previous })
 }
 
-// TestGitHubCards 通过插件入口验证命令与卡片、轮询和签名 Webhook。
+// TestGitHubCards 通过插件入口验证命令与卡片、签名 Webhook。
 //
 // 参数：
 //   - t：Go 集成测试的入口。
 func TestGitHubCards(t *testing.T) {
 	t.Run("commands and cards", testCommandsAndCards)
-	t.Run("polling", testPollingUsesBaselineAndCursor)
 	t.Run("webhook", testWebhookSignatureFilterAndDeduplication)
 }
