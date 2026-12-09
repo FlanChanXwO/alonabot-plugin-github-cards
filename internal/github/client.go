@@ -56,8 +56,19 @@ func (c *Client) Issue(ctx context.Context, owner, repo string, number int) (*gh
 	return item, err
 }
 
-// PullRequest 根据仓库所有者 owner、仓库名 repo 和 PR 编号 number 调用 GitHub API。
-// 成功时返回拉取请求对象；API 调用失败时原样返回错误。此方法不检查仓库是否公开。
+// PullRequest 调用 GitHub API 查询指定的拉取请求。
+//
+// # 参数
+//
+//   - owner：仓库所属的用户或组织名。
+//   - repo：仓库名，不含 owner。
+//   - number：拉取请求编号，例如 #42 传入 42。
+//
+// # 返回值
+//
+// 成功时返回 *gh.PullRequest，失败时原样返回 API 错误。
+//
+// 本方法不检查仓库是否公开。只允许查询公开仓库时，先调用 [Client.PublicRepo]。
 func (c *Client) PullRequest(ctx context.Context, owner, repo string, number int) (*gh.PullRequest, error) {
 	item, _, err := c.api.PullRequests.Get(ctx, owner, repo, number)
 	return item, err
