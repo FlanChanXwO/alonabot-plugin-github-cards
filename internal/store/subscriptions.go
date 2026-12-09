@@ -21,8 +21,8 @@ var resetPollCursorsSQL string
 //   - filter：已规范化的仓库、分支和事件筛选条件。
 //
 // 成功时返回是否新增订阅；写入或提交失败时返回 false 和错误。
-func Subscribe(ctx context.Context, target Target, filter subscription.Filter) (bool, error) {
-	db, err := database(ctx)
+func (s *Store) Subscribe(ctx context.Context, target Target, filter subscription.Filter) (bool, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -50,8 +50,8 @@ func Subscribe(ctx context.Context, target Target, filter subscription.Filter) (
 //   - filter：需精确匹配的订阅条件；传 nil 清除该会话全部订阅。
 //
 // 返回实际删除的记录数；删除或读取受影响行数失败时返回错误。
-func Unsubscribe(ctx context.Context, target Target, filter *subscription.Filter) (int64, error) {
-	db, err := database(ctx)
+func (s *Store) Unsubscribe(ctx context.Context, target Target, filter *subscription.Filter) (int64, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -72,8 +72,8 @@ func Unsubscribe(ctx context.Context, target Target, filter *subscription.Filter
 //   - target：会话所属的适配器实例及会话地址。
 //
 // 返回该会话的订阅列表；读取失败时返回错误。
-func ForChat(ctx context.Context, target Target) ([]Subscription, error) {
-	db, err := database(ctx)
+func (s *Store) ForChat(ctx context.Context, target Target) ([]Subscription, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -87,8 +87,8 @@ func ForChat(ctx context.Context, target Target) ([]Subscription, error) {
 //   - repo：规范化的 owner/repo 仓库名。
 //
 // 返回该仓库的订阅列表；读取失败时返回错误。
-func ForRepository(ctx context.Context, repo string) ([]Subscription, error) {
-	db, err := database(ctx)
+func (s *Store) ForRepository(ctx context.Context, repo string) ([]Subscription, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -101,8 +101,8 @@ func ForRepository(ctx context.Context, repo string) ([]Subscription, error) {
 //   - ctx：控制本次数据库操作的取消与期限。
 //
 // 返回按仓库分组排列的订阅列表；读取失败时返回错误。
-func ForPolling(ctx context.Context) ([]Subscription, error) {
-	db, err := database(ctx)
+func (s *Store) ForPolling(ctx context.Context) ([]Subscription, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +132,8 @@ func findSubscriptions(db *gorm.DB) ([]Subscription, error) {
 //   - cutoff：本次轮询的截止时间，按 Unix 秒存储。
 //
 // 游标已变化时不写入，返回 nil；更新失败时返回数据库错误。
-func Advance(ctx context.Context, sub Subscription, cutoff int64) error {
-	db, err := database(ctx)
+func (s *Store) Advance(ctx context.Context, sub Subscription, cutoff int64) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}
@@ -152,8 +152,8 @@ func Advance(ctx context.Context, sub Subscription, cutoff int64) error {
 //   - webhook：true 表示 Webhook 推送，false 表示定时轮询。
 //
 // 模式与游标在同一事务中更新；写入或提交失败时返回错误。
-func RecordMode(ctx context.Context, webhook bool) error {
-	db, err := database(ctx)
+func (s *Store) RecordMode(ctx context.Context, webhook bool) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}

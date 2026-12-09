@@ -54,11 +54,11 @@ func start(ctx context.Context, p *sdk.Plugin) (err error) {
 	if err != nil {
 		return err
 	}
-	held, err := store.HeldSessionCount(ctx)
+	held, err := store.Shared().HeldSessionCount(ctx)
 	if err != nil {
 		return err
 	}
-	if err := github.Initialize(cfg.GitHubToken); err != nil {
+	if err := github.Shared().Initialize(cfg.GitHubToken); err != nil {
 		return err
 	}
 	if held > 0 {

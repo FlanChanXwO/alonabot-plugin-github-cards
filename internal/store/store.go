@@ -14,22 +14,33 @@ import (
 	"gorm.io/gorm/logger"
 )
 
+// Store 封装持久化操作和 GORM 会话选项。数据库连接的生命周期仍由 SDK 管理。
+type Store struct {
+	session gorm.Session // 共享的只读选项；每次调用只替换上下文。
+}
+
+var shared = Store{session: gorm.Session{
+	SkipDefaultTransaction: true,
+	Logger:                 logger.Default.LogMode(logger.Silent),
+}}
+
+// Shared 返回用于访问当前 SDK 会话数据库的存储对象。
+func Shared() *Store { return &shared }
+
 // database 获取当前 SDK 会话复用的 GORM 连接，并绑定调用上下文。
 //
 // 参数：
 //   - ctx：SDK 启动或处理器上下文，决定要访问的数据库。
 //
 // 返回可执行查询的 GORM 会话；无法打开 SDK 托管连接时返回错误。
-func database(ctx context.Context) (*gorm.DB, error) {
+func (s *Store) database(ctx context.Context) (*gorm.DB, error) {
 	db, err := gormdb.Open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return db.Session(&gorm.Session{
-		Context:                ctx,
-		SkipDefaultTransaction: true,
-		Logger:                 logger.Default.LogMode(logger.Silent),
-	}), nil
+	session := s.session
+	session.Context = ctx
+	return db.Session(&session), nil
 }
 
 // Target 保留数据库主键中的适配器实例与会话地址；不同实例不共享会话状态。
@@ -47,8 +58,8 @@ var countHeldSessionsSQL string
 //   - ctx：控制本次数据库操作的取消与期限。
 //
 // 返回待核对的会话数；查询失败时返回错误。
-func HeldSessionCount(ctx context.Context) (int, error) {
-	db, err := database(ctx)
+func (s *Store) HeldSessionCount(ctx context.Context) (int, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return 0, err
 	}

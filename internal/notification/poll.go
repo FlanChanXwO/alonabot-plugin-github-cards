@@ -32,7 +32,7 @@ func (h *dispatcher) poll(c *sdk.TaskContext) error {
 	}
 	defer h.polls.Unlock()
 	if !h.modeRecorded {
-		if err := store.RecordMode(c, config.Current().WebhookEnabled); err != nil {
+		if err := h.data.RecordMode(c, config.Current().WebhookEnabled); err != nil {
 			return err
 		}
 		h.modeRecorded = true
@@ -56,7 +56,7 @@ func (h *dispatcher) poll(c *sdk.TaskContext) error {
 //
 // 返回读取订阅的错误，或各仓库错误的合并结果。
 func (h *dispatcher) pollUpdates(ctx context.Context, cutoff int64) error {
-	subs, err := store.ForPolling(ctx)
+	subs, err := h.data.ForPolling(ctx)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (h *dispatcher) pollUpdates(ctx context.Context, cutoff int64) error {
 func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, cutoff int64) error {
 	// 1. 取各订阅最早的游标，按仓库和分支分别合并查询范围。
 	repo := group[0].Repo
-	if _, err := ghapi.PublicRepo(ctx, repo); err != nil {
+	if _, err := h.api.PublicRepo(ctx, repo); err != nil {
 		return err
 	}
 	owner, name, _ := strings.Cut(repo, "/")
@@ -111,10 +111,10 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 	var repoItems []ghapi.Update
 	var issueErr, releaseErr error
 	if base.needed["issues"] || base.needed["prs"] {
-		repoItems, issueErr = ghapi.IssuesSince(ctx, owner, name, base.since)
+		repoItems, issueErr = h.api.IssuesSince(ctx, owner, name, base.since)
 	}
 	if base.needed["releases"] {
-		releases, err := ghapi.ReleasesSince(ctx, owner, name, base.since)
+		releases, err := h.api.ReleasesSince(ctx, owner, name, base.since)
 		releaseErr = err
 		repoItems = append(repoItems, releases...)
 	}
@@ -124,7 +124,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 	}
 	commits := map[string]branchResult{}
 	for branch, since := range branches {
-		items, err := ghapi.CommitsSince(ctx, owner, name, branch, since)
+		items, err := h.api.CommitsSince(ctx, owner, name, branch, since)
 		commits[branch] = branchResult{items, err}
 	}
 	// 3. 按各订阅自己的游标与筛选条件投递；保留失败来源的游标供下轮继续。
@@ -167,7 +167,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 			errs = append(errs, prior)
 			continue
 		}
-		if err := store.Advance(ctx, sub, cutoff); err != nil {
+		if err := h.data.Advance(ctx, sub, cutoff); err != nil {
 			errs = append(errs, err)
 		}
 	}

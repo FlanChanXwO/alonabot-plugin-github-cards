@@ -14,8 +14,8 @@ import (
 //   - id：同一会话内用于识别这次通知的去重键。
 //
 // 返回是否已登记；查询去重记录失败时返回错误。
-func Delivered(ctx context.Context, target Target, id string) (bool, error) {
-	db, err := database(ctx)
+func (s *Store) Delivered(ctx context.Context, target Target, id string) (bool, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -34,8 +34,8 @@ func Delivered(ctx context.Context, target Target, id string) (bool, error) {
 //   - id：同一会话内用于识别这次通知的去重键。
 //
 // 写入失败时返回错误，包括重复插入已有去重键。
-func RecordDelivery(ctx context.Context, target Target, id string) error {
-	db, err := database(ctx)
+func (s *Store) RecordDelivery(ctx context.Context, target Target, id string) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}
@@ -52,8 +52,8 @@ func RecordDelivery(ctx context.Context, target Target, id string) error {
 //   - text：入队时已生成的通知正文。
 //
 // 入队或提交失败时返回错误，整批目标不会部分入队。
-func EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
-	db, err := database(ctx)
+func (s *Store) EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text string) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}
@@ -77,8 +77,8 @@ func EnqueueWebhook(ctx context.Context, targets []Target, id, delivery, text st
 //   - ctx：控制本次数据库操作的取消与期限。
 //
 // 返回待投递消息；读取或关闭查询结果失败时返回错误。
-func PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
-	db, err := database(ctx)
+func (s *Store) PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -97,8 +97,8 @@ func PendingWebhooks(ctx context.Context) (items []QueuedWebhook, err error) {
 //   - failed：投递是否失败。
 //
 // 更新或删除队列项失败时返回错误。
-func FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
-	db, err := database(ctx)
+func (s *Store) FinishWebhook(ctx context.Context, item QueuedWebhook, failed bool) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}

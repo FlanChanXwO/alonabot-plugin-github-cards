@@ -9,17 +9,21 @@ import (
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/AlonaBot/AlonaBot/sdk/web"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
 // dispatcher 管理当前实例的通知模式和投递进度。
 type dispatcher struct {
+	api          *github.Client // 查询轮询所需的 GitHub 更新。
+	data         *store.Store   // 管理订阅游标、待发队列和去重。
 	nextPoll     time.Time
 	modeRecorded bool
 	polls        sync.Mutex // 串行化轮询与 Webhook 投递任务。
 }
 
 // background 保存当前插件进程的轮询和投递状态。
-var background dispatcher
+var background = dispatcher{api: github.Shared(), data: store.Shared()}
 
 // Initialize 按启动配置重置通知任务的首轮执行点。
 //

@@ -11,6 +11,16 @@ import (
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
+// Handler 处理会话中的 GitHub 链接预览。
+type Handler struct {
+	data *store.Store // 访问当前会话的持久数据。
+}
+
+var shared = Handler{data: store.Shared()}
+
+// Shared 返回本进程复用的响应处理器。
+func Shared() *Handler { return &shared }
+
 const (
 	linkTriggerConfig = "github_link_trigger"
 )
@@ -21,7 +31,7 @@ const (
 //   - c：提供当前会话、文本和生效的插件配置。
 //
 // 返回是否发送卡片；读取开关失败时返回错误。
-func AllowCard(c *sdk.RuleContext) (bool, error) {
+func (h *Handler) AllowCard(c *sdk.RuleContext) (bool, error) {
 	for _, word := range c.Config().Strings(linkTriggerConfig) {
 		if word == "" {
 			continue
@@ -31,7 +41,7 @@ func AllowCard(c *sdk.RuleContext) (bool, error) {
 			return false, err
 		}
 		if matched {
-			return store.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
+			return h.data.AutoLinks(c, store.Target{Instance: c.Instance(), Session: c.Session()}, config.Current().AutoResolveLinks)
 		}
 	}
 	return false, nil
@@ -43,7 +53,7 @@ func AllowCard(c *sdk.RuleContext) (bool, error) {
 //   - c：提供 SDK 的链接捕获组和当前会话的发送接口。
 //
 // 发送失败时返回错误。
-func Card(c *sdk.RegexContext) error {
+func (h *Handler) Card(c *sdk.RegexContext) error {
 	_, err := c.Send(render.Card(strings.TrimRight(c.Match()[1], ".")))
 	return err
 }

@@ -19,23 +19,26 @@ const (
 // 参数：
 //   - p：承载交互路由的 SDK 插件实例。
 func Register(p *sdk.Plugin) {
-	p.Regex(githubLinkPattern).ID(linkRouteID).Rule(card.AllowCard).Handle(card.Card)
+	cards, chatCommands := card.Shared(), chat.Shared()
+	repoCommands, subscriptionCommands := repo.Shared(), subscription.Shared()
+
+	p.Regex(githubLinkPattern).ID(linkRouteID).Rule(cards.AllowCard).Handle(cards.Card)
 	p.Command("ghlink").Description("Turn automatic GitHub cards on or off").
-		Args("state").Optional("state").Handle(chat.Link)
+		Args("state").Optional("state").Handle(chatCommands.Link)
 	p.Command("ghdefault").Alias("ghdef").Description("Set or show the default repository").
-		Args("repository").Optional("repository").Handle(chat.DefaultRepo)
+		Args("repository").Optional("repository").Handle(chatCommands.DefaultRepo)
 	p.Command("ghissue").Alias("ghis").Description("Look up a GitHub Issue").
-		Args("reference", "number").Optional("reference").Optional("number").Handle(repo.Issue)
+		Args("reference", "number").Optional("reference").Optional("number").Handle(repoCommands.Issue)
 	p.Command("ghpr").Description("Look up a GitHub pull request").
-		Args("reference", "number").Optional("reference").Optional("number").Handle(repo.Pr)
+		Args("reference", "number").Optional("reference").Optional("number").Handle(repoCommands.Pr)
 	p.Command("ghreadme").Description("Read a repository README").
-		Args("repository").Optional("repository").Handle(repo.Readme)
-	p.Command("ghlimit").Alias("ghrate").Description("Show GitHub API rate limits").Handle(repo.Limit)
+		Args("repository").Optional("repository").Handle(repoCommands.Readme)
+	p.Command("ghlimit").Alias("ghrate").Description("Show GitHub API rate limits").Handle(repoCommands.Limit)
 	p.Command("ghsub").Description("Subscribe to GitHub updates").
 		Args("repository", "branch_or_events", "events").
-		Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscription.Subscribe)
+		Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscriptionCommands.Subscribe)
 	p.Command("ghunsub").Description("Unsubscribe from GitHub updates").
 		Args("repository", "branch_or_events", "events").
-		Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscription.Unsubscribe)
-	p.Command("ghlist").Description("List GitHub subscriptions").Handle(subscription.List)
+		Optional("repository").Optional("branch_or_events").Optional("events").Handle(subscriptionCommands.Unsubscribe)
+	p.Command("ghlist").Description("List GitHub subscriptions").Handle(subscriptionCommands.List)
 }

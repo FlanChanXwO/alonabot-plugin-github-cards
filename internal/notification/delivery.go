@@ -20,7 +20,7 @@ import (
 //
 // 通知已记录或本次发送、记账均成功时返回 nil；查询、发送或记账失败时返回相应错误，发送与记账同时失败则合并两者。
 func (h *dispatcher) notify(ctx context.Context, to store.Target, id, text string) error {
-	sent, err := store.Delivered(ctx, to, id)
+	sent, err := h.data.Delivered(ctx, to, id)
 	if err != nil || sent {
 		return err
 	}
@@ -28,5 +28,5 @@ func (h *dispatcher) notify(ctx context.Context, to store.Target, id, text strin
 	if err != nil && (receipt == nil || receipt.Ref() == "") {
 		return err
 	}
-	return errors.Join(err, store.RecordDelivery(context.WithoutCancel(ctx), to, id))
+	return errors.Join(err, h.data.RecordDelivery(context.WithoutCancel(ctx), to, id))
 }

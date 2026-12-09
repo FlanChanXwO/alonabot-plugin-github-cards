@@ -2,7 +2,7 @@
 
 本页维护入口、依赖与状态所有者；调整职责或持久化语义时同步更新。This page owns entry points, dependency direction and state ownership.
 
-进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边的 `Register` 都只接收 SDK 插件对象。GitHub 客户端由 `internal/github` 在 `OnStart` 初始化并供整个插件进程共用；数据库操作通过 `internal/store` 复用 SDK 为当前会话缓存的 GORM 连接。插件以独立进程运行；如以内嵌方式启动，同进程不允许另一实例同时覆盖共享客户端或配置。
+进程入口进入根包 `New`，再分别装配交互响应 `internal/handler` 与后台通知 `internal/notification`。两边的 `Register` 都只接收 SDK 插件对象。注册阶段只绑定已有响应对象的方法；`github.Client` 封装进程内共享的 GitHub 客户端并在 `OnStart` 初始化，`store.Store` 封装读写并复用 SDK 为当前会话缓存的 GORM 连接。插件以独立进程运行；如以内嵌方式启动，同进程不允许另一实例同时覆盖共享客户端或配置。
 
 | 包 | 职责 |
 | --- | --- |

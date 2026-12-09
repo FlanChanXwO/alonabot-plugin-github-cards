@@ -20,8 +20,8 @@ var referenceRepoSQL string
 //   - fallback：插件配置中的自动卡片开关。
 //
 // 返回当前是否启用自动卡片；读取设置失败时返回错误。
-func AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) {
-	db, err := database(ctx)
+func (s *Store) AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -44,8 +44,8 @@ func AutoLinks(ctx context.Context, target Target, fallback bool) (bool, error) 
 //   - enabled：该会话是否启用自动卡片。
 //
 // 保存设置失败时返回错误。
-func SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
-	db, err := database(ctx)
+func (s *Store) SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}
@@ -63,8 +63,8 @@ func SetAutoLinks(ctx context.Context, target Target, enabled bool) error {
 //   - target：会话所属的适配器实例及会话地址。
 //
 // 返回仓库名及是否已设置；查询失败时返回错误。
-func DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err error) {
-	db, err := database(ctx)
+func (s *Store) DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return "", false, err
 	}
@@ -87,8 +87,8 @@ func DefaultRepo(ctx context.Context, target Target) (repo string, ok bool, err 
 //   - repo：规范化的 owner/repo 仓库名。
 //
 // 保存默认仓库失败时返回错误。
-func SetDefaultRepo(ctx context.Context, target Target, repo string) error {
-	db, err := database(ctx)
+func (s *Store) SetDefaultRepo(ctx context.Context, target Target, repo string) error {
+	db, err := s.database(ctx)
 	if err != nil {
 		return err
 	}
@@ -102,8 +102,8 @@ func SetDefaultRepo(ctx context.Context, target Target, repo string) error {
 //   - target：会话所属的适配器实例及会话地址。
 //
 // 返回仓库名；无法确定时返回空串，查询失败时返回错误。
-func ReferenceRepo(ctx context.Context, target Target) (string, error) {
-	db, err := database(ctx)
+func (s *Store) ReferenceRepo(ctx context.Context, target Target) (string, error) {
+	db, err := s.database(ctx)
 	if err != nil {
 		return "", err
 	}
