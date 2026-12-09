@@ -1,0 +1,2 @@
+#!/bin/sh
+exec go run github.com/AlonaBot/AlonaBot/scripts/commitcheck --commit-msg "$1"
