@@ -1,16 +1,22 @@
 package handler
 
-import "github.com/AlonaBot/AlonaBot/sdk"
+import (
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/preview"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/query"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/settings"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/subscriptions"
+)
 
 // githubLinkPattern 匹配 GitHub 仓库、Issue 和 PR 链接。
 const githubLinkPattern = `https://github\.com/([A-Za-z0-9-]+/[A-Za-z0-9_.-]+(?:/(?:issues|pull)/[0-9]+)?)`
 
 // 路由表复用各处理器，依赖由各自的构造函数取得。
 var (
-	linkPreview          = newPreviewHandler()
-	settingsCommands     = newSettingsHandler()
-	queryCommands        = newQueryHandler()
-	subscriptionCommands = newSubscriptionHandler()
+	linkPreview          = preview.New()
+	settingsCommands     = settings.New()
+	queryCommands        = query.New()
+	subscriptionCommands = subscriptions.New()
 )
 
 // routeType 区分聊天命令与正则路由。
@@ -38,8 +44,8 @@ var routes = []route{
 	{
 		value:     githubLinkPattern,
 		routeType: regexRoute,
-		rule:      linkPreview.allowPreview,
-		handle:    linkPreview.sendPreview,
+		rule:      linkPreview.AllowPreview,
+		handle:    linkPreview.SendPreview,
 	},
 	{
 		value:       "ghlink",
@@ -48,7 +54,7 @@ var routes = []route{
 		handle: func(c *sdk.CommandContext, args struct {
 			State string `arg:"state" default:""`
 		}) error {
-			return settingsCommands.setAutoPreview(c, args.State)
+			return settingsCommands.SetAutoPreview(c, args.State)
 		},
 	},
 	{
@@ -59,7 +65,7 @@ var routes = []route{
 		handle: func(c *sdk.CommandContext, args struct {
 			Repository string `arg:"repository" default:""`
 		}) error {
-			return settingsCommands.defaultRepository(c, args.Repository)
+			return settingsCommands.DefaultRepository(c, args.Repository)
 		},
 	},
 	{
@@ -71,7 +77,7 @@ var routes = []route{
 			Reference string `arg:"reference" default:""`
 			Number    string `arg:"number" default:""`
 		}) error {
-			return queryCommands.issue(c, args.Reference, args.Number)
+			return queryCommands.Issue(c, args.Reference, args.Number)
 		},
 	},
 	{
@@ -82,7 +88,7 @@ var routes = []route{
 			Reference string `arg:"reference" default:""`
 			Number    string `arg:"number" default:""`
 		}) error {
-			return queryCommands.pullRequest(c, args.Reference, args.Number)
+			return queryCommands.PullRequest(c, args.Reference, args.Number)
 		},
 	},
 	{
@@ -92,7 +98,7 @@ var routes = []route{
 		handle: func(c *sdk.CommandContext, args struct {
 			Repository string `arg:"repository" default:""`
 		}) error {
-			return queryCommands.readme(c, args.Repository)
+			return queryCommands.Readme(c, args.Repository)
 		},
 	},
 	{
@@ -101,7 +107,7 @@ var routes = []route{
 		aliases:     []string{"ghrate"},
 		description: "Show GitHub API rate limits",
 		handle: func(c *sdk.CommandContext) error {
-			return queryCommands.rateLimits(c)
+			return queryCommands.RateLimits(c)
 		},
 	},
 	{
@@ -113,7 +119,7 @@ var routes = []route{
 			BranchOrEvents string `arg:"branch_or_events" default:""`
 			Events         string `arg:"events" default:""`
 		}) error {
-			return subscriptionCommands.subscribe(c, args.Repository, args.BranchOrEvents, args.Events)
+			return subscriptionCommands.Subscribe(c, args.Repository, args.BranchOrEvents, args.Events)
 		},
 	},
 	{
@@ -125,7 +131,7 @@ var routes = []route{
 			BranchOrEvents string `arg:"branch_or_events" default:""`
 			Events         string `arg:"events" default:""`
 		}) error {
-			return subscriptionCommands.unsubscribe(c, args.Repository, args.BranchOrEvents, args.Events)
+			return subscriptionCommands.Unsubscribe(c, args.Repository, args.BranchOrEvents, args.Events)
 		},
 	},
 	{
@@ -133,7 +139,7 @@ var routes = []route{
 		routeType:   commandRoute,
 		description: "List GitHub subscriptions",
 		handle: func(c *sdk.CommandContext) error {
-			return subscriptionCommands.listSubscriptions(c)
+			return subscriptionCommands.ListSubscriptions(c)
 		},
 	},
 }

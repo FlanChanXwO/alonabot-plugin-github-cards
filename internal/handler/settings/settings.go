@@ -1,27 +1,29 @@
-package handler
+// Package settings 处理聊天目标的预览开关与默认仓库命令。
+package settings
 
 import (
 	"strings"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
+	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/handler/commandcontext"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
 )
 
-// settingsHandler 处理当前会话的预览开关和默认仓库。
-type settingsHandler struct {
+// Handler 处理当前会话的预览开关和默认仓库。
+type Handler struct {
 	api   *github.Client // 查询公开仓库及其资源。
 	store *store.Store   // 访问当前会话的持久数据。
 }
 
-// newSettingsHandler 装配会话设置命令的处理器。
+// New 装配会话设置命令的处理器。
 //
 // 返回新的处理器实例，与其他处理器共用 GitHub 客户端和会话存储。
-func newSettingsHandler() *settingsHandler {
-	return &settingsHandler{api: github.Current(), store: store.Current()}
+func New() *Handler {
+	return &Handler{api: github.Current(), store: store.Current()}
 }
 
-// setAutoPreview 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
+// SetAutoPreview 设置当前会话的 GitHub 链接自动预览开关，并回复设置结果。
 // 输入无效时不修改设置，只回复用法。
 //
 // 参数：
@@ -29,18 +31,18 @@ func newSettingsHandler() *settingsHandler {
 //   - value：on 表示开启，off 表示关闭，忽略大小写和首尾空白。
 //
 // 成功回复时返回 nil；保存设置或回复失败时返回相应错误。
-func (h *settingsHandler) setAutoPreview(c *sdk.CommandContext, value string) error {
+func (h *Handler) SetAutoPreview(c *sdk.CommandContext, value string) error {
 	state := strings.ToLower(strings.TrimSpace(value))
 	if state != "on" && state != "off" {
 		return c.Reply(c.T("github.link_usage"))
 	}
-	if err := h.store.SetAutoLinks(c, commandTarget(c), state == "on"); err != nil {
+	if err := h.store.SetAutoLinks(c, commandcontext.Target(c), state == "on"); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.link_status", "state", state))
 }
 
-// defaultRepository 查询或设置当前会话的默认 GitHub 仓库。
+// DefaultRepository 查询或设置当前会话的默认 GitHub 仓库。
 // 设置前向 GitHub 确认仓库公开，并保存 API 返回的仓库名。
 //
 // 参数：
@@ -48,10 +50,10 @@ func (h *settingsHandler) setAutoPreview(c *sdk.CommandContext, value string) er
 //   - name：要设为默认值的 owner/repo；留空则查询当前设置。
 //
 // 成功回复查询结果、设置结果或 GitHub 错误提示时返回 nil；读写设置或回复失败时返回相应错误。
-func (h *settingsHandler) defaultRepository(c *sdk.CommandContext, name string) error {
+func (h *Handler) DefaultRepository(c *sdk.CommandContext, name string) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		repo, found, err := h.store.DefaultRepo(c, commandTarget(c))
+		repo, found, err := h.store.DefaultRepo(c, commandcontext.Target(c))
 		if err != nil {
 			return err
 		}
@@ -62,9 +64,9 @@ func (h *settingsHandler) defaultRepository(c *sdk.CommandContext, name string) 
 	}
 	name, err := h.api.PublicRepo(c, name)
 	if err != nil {
-		return replyGitHubError(c, err)
+		return commandcontext.ReplyGitHubError(c, err)
 	}
-	if err := h.store.SetDefaultRepo(c, commandTarget(c), name); err != nil {
+	if err := h.store.SetDefaultRepo(c, commandcontext.Target(c), name); err != nil {
 		return err
 	}
 	return c.Reply(c.T("github.default_repo", "repo", name))
