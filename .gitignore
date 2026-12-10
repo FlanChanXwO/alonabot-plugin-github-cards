@@ -9,6 +9,7 @@ dist/
 .idea/
 .vscode/
 .DS_Store
+.serena/
 
 # 本地验证、工作区与凭据
 *_local_test.go
