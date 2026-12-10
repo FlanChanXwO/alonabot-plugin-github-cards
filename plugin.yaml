@@ -1,7 +1,7 @@
 id: alonabot-plugin-github-cards
 name: GitHub Cards
 description: "GitHub 链接卡片、仓库查询与订阅通知 / GitHub link previews, repository queries, and subscription notifications"
-version: 0.2.0
+version: 0.2.1
 author: FlanChanXwO
 source: github.com/FlanChanXwO/alonabot-plugin-github-cards
 role: plugin
