@@ -1,2 +1,3 @@
 #!/bin/sh
+# 使用当前 SDK 校验本次提交消息。
 exec go run github.com/AlonaBot/AlonaBot/scripts/commitcheck --commit-msg "$1"

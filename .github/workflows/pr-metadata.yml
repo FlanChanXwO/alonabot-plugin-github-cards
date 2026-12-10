@@ -2,7 +2,7 @@
 name: PR metadata
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, edited, reopened, synchronize, ready_for_review]
 
@@ -12,10 +12,10 @@ permissions:
 jobs:
   metadata:
     name: PR description
-    if: github.event.pull_request.state == 'open' && github.event.pull_request.draft == false
+    if: github.event.pull_request.state == 'open' && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
-      COMMITCHECK_PACKAGE: github.com/AlonaBot/AlonaBot/scripts/commitcheck
+      COMMITCHECK_PACKAGE: github.com/AlonaBot/AlonaBot/scripts/commitcheck@v0.6.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -42,6 +42,7 @@ jobs:
           // 本脚本校验说明结构；确认项是否真实由审阅者判断。
           import assert from 'node:assert/strict';
           import { spawnSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
 
           const commitcheck = ['run', process.env.COMMITCHECK_PACKAGE];
 
@@ -55,9 +56,14 @@ jobs:
           assert.equal(filtered.status, 0, 'Could not filter PR code examples');
           const body = filtered.stdout.replace(/<!--[\s\S]*?-->/g, '');
 
-          // 2. 使用与提交消息相同的规则检查 PR 标题和破坏性变更说明。
+          // 2. 按受信 base 的贡献格式接受迁移 PR；合并后的 base 将要求括号格式。
+          const contribution = readFileSync('CONTRIBUTING.zh-CN.md', 'utf8');
+          const legacy = contribution.includes('type/scope') && !contribution.includes('type(scope)');
+          const title = legacy
+            ? (process.env.PR_TITLE || '').replace(/^([a-z]+)\/([a-z0-9-]+): /, '$1($2): ')
+            : (process.env.PR_TITLE || '');
           const result = spawnSync('go', commitcheck, {
-            input: (process.env.PR_TITLE || '') + '\n' + body,
+            input: title + '\n' + body,
             stdio: ['pipe', 'inherit', 'inherit'],
           });
           assert.ifError(result.error);

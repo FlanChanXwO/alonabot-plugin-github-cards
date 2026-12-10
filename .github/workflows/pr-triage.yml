@@ -1,9 +1,10 @@
-# 根据受信配置同步 PR 标签，保持元数据与提交代码隔离。
+# 在主分支工作流中读取 PR 文件列表并同步路径标签，全程不检出贡献代码。
 name: PR triage
 
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+  workflow_run:
+    workflows: [Component quality]
+    types: [completed]
 
 permissions:
   contents: read
@@ -12,11 +13,13 @@ permissions:
 
 jobs:
   triage:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.pull_requests[0].number != null
     runs-on: ubuntu-latest
     steps:
-      - name: 同步路径标签
+      - name: Sync path labels
         uses: actions/labeler@8558fd74291d67161a8a78ce36a881fa63b766a9
         with:
           configuration-path: .github/labeler.yml
           repo-token: ${{ github.token }}
+          pr-number: ${{ github.event.workflow_run.pull_requests[0].number }}
           sync-labels: true

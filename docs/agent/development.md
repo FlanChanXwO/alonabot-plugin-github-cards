@@ -21,7 +21,7 @@ set -l sdk (go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot)
 env GOTOOLCHAIN=(go env GOVERSION) go -C "$sdk" install ./cmd/alonabot
 ```
 
-开发、CI 和打包均使用 `go.mod` 锁定的 SDK。主动升级时可用 `@latest`，再把实际版本写入 `go.mod`。
+开发时使用 `go.mod` 的具体版本；CI 与发布先解析一次 SDK `@latest`，后续构建与 CLI 复用同一版本。主动升级后审阅 `go.mod` 与 `go.sum`。
 
 ## 本地试跑与检查
 
@@ -54,3 +54,7 @@ alonabot test .
 | 插件简介 | 英文目录的 `metadata.description` | 中文目录的 `metadata.description` |
 
 静态 `plugin.yaml` 简介保留「中文 / English」。保持消息参数、命令名、别名和配置键一致。完成后用同版本 SDK CLI 做声明与离线加载检查。
+
+## SDK 与质量门禁
+
+CI 与发布先执行 `go get github.com/AlonaBot/AlonaBot@latest`，后续使用同一 SDK 和对应 CLI。代码检查包括格式、注释检查、vet、lint、竞态测试、五平台构建及组件声明与离线加载。既有 Dependabot 继续维护依赖更新。
