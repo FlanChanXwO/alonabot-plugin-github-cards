@@ -7,7 +7,7 @@
 | 命令描述、配置提示和聊天文案 | [本地化](docs/agent/development.md#localization) | 核对两种语言及声明加载。 |
 | 修改 Go 代码或审查 diff | [编码规范](docs/agent/coding-standards.md) | 对照调用方、注释和行为契约，运行受影响的检查。 |
 | 提交、更新或合并 PR | [提交与 PR 规范](CONTRIBUTING.zh-CN.md#提交审查) | 校验提交消息、PR 标题与正文；合并前检查当前 head。 |
-| 构建、检查或发行 | [开发指南](docs/agent/development.md)、[发布指南](docs/agent/releasing.md) | 使用 `go.mod` 锁定的版本和同版本 SDK CLI。 |
+| 构建、检查或发行 | [开发指南](docs/agent/development.md)、[发布指南](docs/agent/releasing.md) | 使用本次 `@latest` 解析结果和同版本 SDK CLI。 |
 
 共享技能从 `.agents/skills` 加载。模板中的文档路径、提交与 PR 格式以上表指向的本仓文档为准；其他入口见[维护文档索引](docs/agent/index.md)。
 

@@ -27,7 +27,7 @@ git push origin "v$version"
 
 ## 自动发布检查什么
 
-[发布工作流](../../.github/workflows/release.yml)由 `v*` 标签触发，先按锁定的 SDK 构建 CLI、运行测试、vet 和声明检查，再调用 [release.sh](../../scripts/release.sh)。
+[发布工作流](../../.github/workflows/release.yml)由 `v*` 标签触发，先解析一次 SDK `@latest`，再用同版本构建 CLI、运行测试、vet 和声明检查，再调用 [release.sh](../../scripts/release.sh)。
 
 脚本验证版本、来源和双语 changelog，重建 `dist/`，打包 Linux amd64/arm64、macOS amd64/arm64、Windows amd64，并检查归档内的 `LICENSE`。`dist/notes.md` 保留两种语言和代码块，工作流把归档及说明发布到 GitHub Releases。
 

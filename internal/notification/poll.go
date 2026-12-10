@@ -107,6 +107,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 			}
 		}
 	}
+
 	// 2. 每种来源只请求一次，分别保留其结果和错误。
 	var repoItems []ghapi.Update
 	var issueErr, releaseErr error
@@ -127,6 +128,7 @@ func (h *dispatcher) pollRepo(ctx context.Context, group []store.Subscription, c
 		items, err := h.api.CommitsSince(ctx, owner, name, branch, since)
 		commits[branch] = branchResult{items, err}
 	}
+
 	// 3. 按各订阅自己的游标与筛选条件投递；保留失败来源的游标供下轮继续。
 	var errs []error
 	for _, sub := range group {
