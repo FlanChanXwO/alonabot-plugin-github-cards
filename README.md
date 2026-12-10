@@ -14,9 +14,8 @@ English · [简体中文](README.zh-CN.md)
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8?style=flat-square&amp;logo=go&amp;logoColor=white" alt="Go 1.27.3"></a>
   <a href="#install"><img src="https://img.shields.io/badge/AlonaBot-v0.6.0-22B8CF?style=flat-square" alt="AlonaBot Core v0.6.0"></a>
+  <a href="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-github-cards/"><img src="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-github-cards.svg?style=flat-square&amp;label=Views&amp;color=22B8CF" alt="Views"></a>
 </p>
-
-<p align="center">Paste a GitHub link to see its card in chat.<br>Look up repositories and subscribe to updates.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -25,21 +24,13 @@ English · [简体中文](README.zh-CN.md)
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-## Install
-
-GitHub Cards 0.2.0 requires **AlonaBot Core v0.6.0**.
-
-> Upgrading from v0.1.3? Stop Core and back up the entire data directory first. To roll back, restore the old binaries and that backup. See the [migration notes (Chinese)](docs/agent/releasing.md#upgrade-013).
-
-If a compatible release is available, install it with:
+## Source install
 
 ```fish
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
 To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI.
-
-Once you've confirmed the source and installed the plugin, enable it in WebUI and allow the Adapter instance and conversation. To try a card, paste `https://github.com/AlonaBot/AlonaBot`.
 
 ## Commands
 
@@ -82,16 +73,4 @@ https://<AlonaBot domain>/plugins/alonabot-plugin-github-cards/github/webhook
 | Discussions / Discussion comments | `discussion` / `discussion_comment` |
 | Releases / Forks / Stars / Branch or tag creation | `releases` / `fork` / `star` / `create` |
 
-Branch filters apply to deliveries that include a branch; repository-wide events remain eligible. New subscriptions and a switch back to polling start from the current time.
-
 </details>
-
-## Development
-
-[Maintainer docs (Chinese)](docs/agent/index.md) · [Architecture (Chinese)](ARCHITECTURE.md)
-
-## Credits
-
-- Ported from Soulter's [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131). See the [AGPL-3.0 license](LICENSE).
-- README rendering uses [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004) (© 2014–2021 Adobe, [SIL Open Font License](internal/render/fonts/OFL.txt)).
-- The logo uses the [GitHub favicon](https://github.githubassets.com/favicons/favicon.svg).

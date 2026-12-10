@@ -14,9 +14,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square" alt="AGPL-3.0"></a>
   <a href="go.mod"><img src="https://img.shields.io/badge/Go-1.27.3-00ADD8?style=flat-square&amp;logo=go&amp;logoColor=white" alt="Go 1.27.3"></a>
   <a href="#install"><img src="https://img.shields.io/badge/AlonaBot-v0.6.0-22B8CF?style=flat-square" alt="AlonaBot Core v0.6.0"></a>
+  <a href="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-github-cards/"><img src="https://hits.sh/github.com/FlanChanXwO/alonabot-plugin-github-cards.svg?style=flat-square&amp;label=Views&amp;color=22B8CF" alt="Views"></a>
 </p>
-
-<p align="center">发出 GitHub 链接，直接在聊天里看卡片。<br>也能查仓库、订阅更新。</p>
 
 <p align="center">
   <a href="#install">安装</a> ·
@@ -27,21 +26,13 @@
 
 <a id="install"></a>
 
-## 安装
-
-GitHub Cards 0.2.0 需要 **AlonaBot Core v0.6.0**。
-
-> 从 v0.1.3 升级？先停止 Core、备份完整数据目录，再按[升级与回退](docs/agent/releasing.md#upgrade-013)操作。
-
-有兼容的发行包时，可通过 CLI 安装：
+## 源码安装
 
 ```fish
 alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
 从源码安装时，先[打包](docs/agent/releasing.md#package-local)，再在 WebUI 导入。
-
-确认来源并完成安装后，在 WebUI 启用插件，允许对应的 Adapter 实例和会话。发送 `https://github.com/AlonaBot/AlonaBot` 试试卡片。
 
 <a id="commands"></a>
 
@@ -88,16 +79,4 @@ https://<AlonaBot 域名>/plugins/alonabot-plugin-github-cards/github/webhook
 | Discussions / Discussion comments | `discussion` / `discussion_comment` |
 | Releases / Forks / Stars / Branch or tag creation | `releases` / `fork` / `star` / `create` |
 
-分支条件只筛选带分支的投递，仓库级事件按事件条件匹配。新订阅和切回轮询时均从当前时间开始检查。
-
 </details>
-
-## 开发
-
-[维护文档](docs/agent/index.md) · [架构](ARCHITECTURE.md)
-
-## 来源
-
-- 移植自 Soulter 的 [GitHub Cards for AstrBot](https://github.com/Soulter/astrbot_plugin_github_cards/tree/1ee29beafa7069b9fdf2602897344da07cbca131)，沿用 [AGPL-3.0](LICENSE)。
-- README 渲染使用 [Noto Sans CJK SC](https://github.com/notofonts/noto-cjk/tree/Sans2.004)（© 2014–2021 Adobe，[SIL Open Font License](internal/render/fonts/OFL.txt)）。
-- 标志使用 [GitHub favicon](https://github.githubassets.com/favicons/favicon.svg)。
