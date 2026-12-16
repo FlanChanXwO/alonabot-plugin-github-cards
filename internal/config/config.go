@@ -24,7 +24,7 @@ type Config struct {
 //   - values：SDK 按插件 schema 解析的配置值。
 //
 // 返回：插件配置；启用 Webhook 却缺少密钥、轮询间隔非正或换算时长会溢出时，返回零值和错误。
-func Load(values sdkconfig.Values) (Config, error) {
+func Load(values sdkconfig.Config) (Config, error) {
 	cfg := Config{
 		AutoResolveLinks: values.Bool("auto_resolve_links"),
 		WebhookEnabled:   values.Bool("enable_webhook"),
