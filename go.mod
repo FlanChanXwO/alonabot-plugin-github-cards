@@ -3,7 +3,7 @@ module github.com/FlanChanXwO/alonabot-plugin-github-cards
 go 1.27.3
 
 require (
-	github.com/AlonaBot/AlonaBot v0.6.2-0.20261215063802-a0177db083d9
+	github.com/AlonaBot/AlonaBot v0.6.2-0.20261217014305-2976cf3cd5d2
 	github.com/google/go-github/v93 v93.0.0
 	golang.org/x/image v0.48.0
 	gorm.io/gorm v1.31.2
