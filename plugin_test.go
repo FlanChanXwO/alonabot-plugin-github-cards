@@ -92,7 +92,7 @@ func testCommandsAndCards(t *testing.T) {
 		t.Fatalf("card after /ghlink off: %+v", got.Sends)
 	}
 	debug := h.DebugClient()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, debug.URL+"/api/v2/profiles/default/platform", strings.NewReader(`{"command_prefixes":["/"],"reply":{"mention_sender":true,"quote":true,"prefix":"提示：","forward_threshold":0}}`))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, debug.URL+"/api/v3/profiles/default/platform", strings.NewReader(`{"command_prefixes":["/"],"reply":{"mention_sender":true,"quote":true,"prefix":"提示：","forward_threshold":0}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
