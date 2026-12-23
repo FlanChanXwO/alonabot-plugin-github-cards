@@ -31,7 +31,7 @@
 从源码构建的插件仅支持**组件协议 3.0**。请用 `go.mod` 锁定的 SDK 构建 CLI，并成套升级 Core 和全部组件，不能混用协议 2 的包。
 
 ```fish
-alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
+alonabot plugin install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
 从源码安装时，先[打包](docs/agent/releasing.md#package-local)，再在 WebUI 导入。

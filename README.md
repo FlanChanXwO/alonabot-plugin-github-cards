@@ -29,7 +29,7 @@ English · [简体中文](README.zh-CN.md)
 Source builds require **component protocol 3.0**. Build the CLI from the SDK pinned in `go.mod`. Upgrade Core and all components together; protocol 2 packages cannot run on this Core.
 
 ```fish
-alonabot install --source FlanChanXwO/alonabot-plugin-github-cards
+alonabot plugin install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
 To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI.
