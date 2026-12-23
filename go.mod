@@ -3,13 +3,14 @@ module github.com/FlanChanXwO/alonabot-plugin-github-cards
 go 1.27.3
 
 require (
-	github.com/AlonaBot/AlonaBot v0.6.2-0.20261217014305-2976cf3cd5d2
+	github.com/AlonaBot/AlonaBot v0.6.2-0.20261223000639-8baa643ae37b
 	github.com/google/go-github/v93 v93.0.0
 	golang.org/x/image v0.48.0
 	gorm.io/gorm v1.31.2
 )
 
 require (
+	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
 	github.com/google/jsonschema-go v0.4.3 // indirect
