@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/AlonaBot/AlonaBot/sdk"
-	"github.com/AlonaBot/AlonaBot/sdk/web"
+	"github.com/AlonaBot/AlonaBot/sdk/permission/request"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/config"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/github"
 	"github.com/FlanChanXwO/alonabot-plugin-github-cards/internal/store"
@@ -42,7 +42,7 @@ func Initialize(cfg config.Config) {
 //   - p：承载 HTTP 路由和定时任务的 SDK 插件实例。
 func Register(p *sdk.Plugin) {
 	h := &background
-	p.HTTP(http.MethodPost, webhookPath).Auth(web.AuthCallbackSignature).Handle(http.HandlerFunc(h.hook))
+	p.HTTP(http.MethodPost, webhookPath).Permission(request.Anyone).Handle(http.HandlerFunc(h.hook))
 	p.Every(pollJobID, pollJobInterval).Handle(h.poll)
 	p.Every(webhookJobID, webhookJobInterval).Handle(h.deliverWebhook)
 }

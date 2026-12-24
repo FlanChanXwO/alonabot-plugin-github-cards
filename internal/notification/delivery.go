@@ -24,7 +24,7 @@ func (h *dispatcher) notify(ctx context.Context, to store.Target, id, text strin
 	if err != nil || sent {
 		return err
 	}
-	receipt, err := send.Send(ctx, to.Session, message.Text(text))
+	receipt, err := send.To(ctx, to.Session, message.Text(text))
 	if err != nil && (receipt == nil || receipt.Ref() == "") {
 		return err
 	}
