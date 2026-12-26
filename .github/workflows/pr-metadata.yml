@@ -15,7 +15,7 @@ jobs:
     if: github.event.pull_request.state == 'open' && github.event.pull_request.draft == false && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
-      COMMITCHECK_PACKAGE: github.com/AlonaBot/AlonaBot/scripts/commitcheck@v0.6.0
+      COMMITCHECK_PACKAGE: github.com/AlonaBot/AlonaBot/scripts/commitcheck@v0.7.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,6 +30,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GOTOOLCHAIN: auto
         run: |
           git fetch --no-tags --no-recurse-submodules origin "$HEAD_SHA"
           go run "$COMMITCHECK_PACKAGE" --range "$BASE_SHA" "$HEAD_SHA"
@@ -37,6 +38,7 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          GOTOOLCHAIN: auto
         run: |
           node --input-type=module <<'JS'
           // 本脚本校验说明结构；确认项是否真实由审阅者判断。
