@@ -27,9 +27,15 @@ git push origin "v$version"
 
 ## 自动发布检查什么
 
-[发布工作流](../../.github/workflows/release.yml)由 `v*` 标签触发，用 `go.mod` 锁定的 SDK 构建 CLI，运行测试、vet 和声明检查，再调用 [release.sh](../../scripts/release.sh)。
+推送 `v*` 标签触发[发布工作流](../../.github/workflows/release.yml)。工作流用 [release.sh](../../scripts/release.sh) 的 `--prepare-only` 模式校验版本、来源和双语 changelog，生成 `dist/notes.md`。随后使用 `go.mod` 锁定的 SDK 构建 CLI，运行测试和声明检查。共享动作打包并核验五个平台的归档与二进制，在隔离的 Core 中安装并启用本机包，成功后自动发布。
 
-脚本验证版本、来源和双语 changelog，重建 `dist/`，打包 Linux amd64/arm64、macOS amd64/arm64、Windows amd64，并检查归档内的 `LICENSE`。`dist/notes.md` 保留两种语言和代码块，工作流把归档及说明发布到 GitHub Releases。
+本地打包省略 `--prepare-only`。
+
+```fish
+bash scripts/release.sh v0.3.0 FlanChanXwO/alonabot-plugin-github-cards
+```
+
+脚本重建 `dist/`，生成五份归档和保留代码块的双语说明。
 
 发行失败时先定位首个错误，修复后使用该标签记录的 SDK 版本重验。跨组件变更请与 Core 维护者协调。
 

@@ -19,21 +19,22 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
-        with:
-          go-version-file: go.mod
+      - name: Validate release and prepare bilingual notes
+        run: scripts/release.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" --prepare-only
 
-      - name: Build matching SDK CLI with component toolchain
-        run: |
-          go mod download github.com/AlonaBot/AlonaBot
-          env GOTOOLCHAIN="$(go env GOVERSION)" go -C "$(go list -m -f '{{.Dir}}' github.com/AlonaBot/AlonaBot)" install ./cmd/alonabot
-
+      - uses: AlonaBot/AlonaBot/.github/actions/go-environment@34c2e5f8a794ceda8f18843cfff898d57f505f8c
+      - uses: AlonaBot/AlonaBot/.github/actions/prepare-sdk-cli@34c2e5f8a794ceda8f18843cfff898d57f505f8c
       - run: go test ./...
-      - run: go vet ./...
       - run: alonabot check .
 
-      - name: Package five platforms
-        run: scripts/release.sh "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"
+      - uses: AlonaBot/AlonaBot/.github/actions/package-component@34c2e5f8a794ceda8f18843cfff898d57f505f8c
+        with:
+          out: dist
+      - uses: AlonaBot/AlonaBot/.github/actions/verify-component@34c2e5f8a794ceda8f18843cfff898d57f505f8c
+        env:
+          TAG: ${{ github.ref_name }}
+        with:
+          out: dist
 
       - name: Publish GitHub Release
         env:

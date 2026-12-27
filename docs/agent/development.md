@@ -57,4 +57,4 @@ alonabot test .
 
 ## SDK 与质量门禁
 
-CI 与发布使用 `go.mod` 锁定的 SDK 和配套 CLI，避免自动降级到不兼容的组件协议。代码检查包括格式、注释检查、vet、lint、竞态测试、五平台构建及组件声明与离线加载。既有 Dependabot 继续维护依赖更新。
+CI 与发布使用 `go.mod` 锁定的 SDK 和配套 CLI，避免自动降级到不兼容的组件协议。[Component quality](../../.github/workflows/ci.yml) 在 PR 中检查仓库范围和空白，涉及组件时运行 gofmt、lint、构建和单测。手动运行时追加注释检查、vet、竞态测试、五平台构建、组件声明检查和离线加载。既有 Dependabot 继续维护依赖更新。

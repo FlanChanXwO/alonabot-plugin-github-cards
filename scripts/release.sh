@@ -3,14 +3,13 @@
 # 用法：scripts/release.sh v0.1.0 OWNER/alonabot-plugin-example
 set -euo pipefail
 
-if [[ $# != 2 ]]; then
-  echo "Usage: scripts/release.sh <tag> <owner/repo>" >&2
+if [[ $# != 2 && ! ( $# == 3 && $3 == --prepare-only ) ]]; then
+  echo "Usage: scripts/release.sh <tag> <owner/repo> [--prepare-only]" >&2
   exit 1
 fi
 cd "$(dirname "$0")/.."
 tag="$1"
 repo="$2"
-targets=(linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64)
 version="$(sed -n 's/^version: *//p' plugin.yaml)"
 source="$(sed -n 's/^source: *//p' plugin.yaml)"
 
@@ -32,17 +31,7 @@ done
 
 # 2. 每次使用干净的打包目录，防止上传旧版本资产。
 rm -rf dist
-args=()
-for target in "${targets[@]}"; do
-  args+=(--target "$target")
-done
-alonabot pack . "${args[@]}" --out dist
-for archive in dist/*.tar.gz; do
-  if ! tar -tzf "$archive" | grep -x LICENSE > /dev/null; then
-    echo "Archive is missing LICENSE: $archive" >&2
-    exit 1
-  fi
-done
+mkdir dist
 
 # 3. 保留 fenced code，省略版本标题，将分类统一为三级标题。
 {
@@ -67,3 +56,15 @@ done
     ' "changelog/$version/$locale.md"
   done
 } > dist/notes.md
+
+if [[ $# == 3 ]]; then
+  exit 0
+fi
+
+# 4. 本地一次打包五个平台。
+targets=(linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64)
+args=()
+for target in "${targets[@]}"; do
+  args+=(--target "$target")
+done
+alonabot pack . "${args[@]}" --out dist
