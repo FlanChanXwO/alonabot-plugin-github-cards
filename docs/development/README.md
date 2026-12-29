@@ -40,7 +40,7 @@ alonabot check .
 alonabot test .
 ```
 
-集成测试入口是 [`plugin_test.go`](../../plugin_test.go)，测试约定见[编码规范](coding-standards.md#验证与测试提交)。CI 负责五平台构建；真实平台联调使用独立测试账号。
+集成测试入口是 [`plugin_test.go`](../../plugin_test.go)，测试约定见[编码规范](../standards/README.md#验证与测试提交)。CI 负责五平台构建；真实平台联调使用独立测试账号。
 
 <a id="localization"></a>
 

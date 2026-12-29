@@ -34,7 +34,7 @@
 alonabot plugin install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-从源码安装时，先[打包](docs/agent/releasing.md#package-local)，再在 WebUI 导入。
+从源码安装时，先[打包](docs/development/releasing.md#package-local)，再在 WebUI 导入。
 
 <a id="commands"></a>
 

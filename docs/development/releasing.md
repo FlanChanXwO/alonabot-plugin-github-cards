@@ -4,7 +4,7 @@
 
 ## 先验证本地包
 
-按[源码开发](development.md)准备匹配的 CLI，并运行相关检查。先打一个本地归档：
+按[源码开发](README.md)准备匹配的 CLI，并运行相关检查。先打一个本地归档：
 
 ```fish
 alonabot pack . --target linux/amd64 --out bin
