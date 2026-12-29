@@ -22,11 +22,11 @@
 ## 命令与链接预览
 
 - 处理器按需调用 GitHub、存储、订阅规则、渲染或错误回复。
-- 命令的可选位置参数由 SDK 回调标签声明；提示和描述的文案归属见[本地化](docs/agent/development.md#localization)。
+- 命令的可选位置参数由 SDK 回调标签声明；提示和描述的文案归属见[本地化](docs/development/README.md#localization)。
 - 链接预览先经 SDK 正则匹配，再检查触发词和当前聊天目标的开关。通过时 Core 标记为命令；关闭或未满足触发词时保留原标记。
 
 ## 持久状态
 
-受管 SQLite 保存 `chat_settings`、`subscriptions`、`deliveries`、`webhook_queue` 和 `notification_mode`。v1 创建表；v2 只更新会话键。会话设置和订阅按适配器实例及聊天目标区分；类型无法确认的旧目标保留且暂停投递，处理方式见[升级指南](docs/agent/releasing.md#upgrade-013)。
+受管 SQLite 保存 `chat_settings`、`subscriptions`、`deliveries`、`webhook_queue` 和 `notification_mode`。v1 创建表；v2 只更新会话键。会话设置和订阅按适配器实例及聊天目标区分；类型无法确认的旧目标保留且暂停投递，处理方式见[升级指南](docs/development/releasing.md#upgrade-013)。
 
 领域词汇见[术语表](CONTEXT.md)，命令和通知配置见 [README](README.zh-CN.md#commands)。

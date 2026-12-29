@@ -32,7 +32,7 @@ Source builds require **component protocol 3.0**. Build the CLI from the SDK pin
 alonabot plugin install --source FlanChanXwO/alonabot-plugin-github-cards
 ```
 
-To install from source, [build an archive](docs/agent/releasing.md#package-local) and import it in WebUI.
+To install from source, [build an archive](docs/development/releasing.md#package-local) and import it in WebUI.
 
 ## Commands
 
